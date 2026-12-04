@@ -1,0 +1,73 @@
+{
+  "metrics": {
+    "waiting": {
+      "count": 22,
+      "label": "Waiting"
+    },
+    "oldest": {
+      "count": 22,
+      "label": "Oldest"
+    },
+    "declined": {
+      "count": 22,
+      "label": "Declined",
+      "badge": "+2 this month"
+    }
+  },
+  "approvals": [
+    {
+      "id": "L-00139",
+      "reference": "L-00139",
+      "type": "Leak",
+      "location": "Harbor Bistro · Section C",
+      "timeBadge": "2 days",
+      "timeBadgeVariant": "rose",
+      "flaggedText": "Dana flagged: ceiling joists found rotted, scope beyond original repair.",
+      "tag": "Extra work found",
+      "details": "Ceiling joists found rotted beyond the original leak repair scope. Full section replacement recommended before re-roofing.",
+      "images": [
+        "image-1",
+        "image-2",
+        "image-3"
+      ],
+      "notePlaceholder": "Outcome of the call, what was agreed",
+      "initialNote": ""
+    },
+    {
+      "id": "RPM-00098",
+      "reference": "RPM-00098",
+      "type": "Roofing PM",
+      "location": "340 Clark St · Section A",
+      "timeBadge": "6 hr",
+      "timeBadgeVariant": "amber",
+      "flaggedText": "Jordan flagged: membrane blistering across entire section, recommends full replacement.",
+      "tag": "Extra work found",
+      "details": "Membrane blistering across entire section, recommends full replacement. Scope extends beyond standard preventative maintenance.",
+      "images": [
+        "image-1",
+        "image-2",
+        "image-3"
+      ],
+      "notePlaceholder": "Outcome of the call, what was agreed",
+      "initialNote": ""
+    },
+    {
+      "id": "L-00151",
+      "reference": "L-00151",
+      "type": "Leak",
+      "location": "Taqueria El Chato · Section A",
+      "timeBadge": "1 hr",
+      "timeBadgeVariant": "amber",
+      "flaggedText": "Alex flagged: additional drain repair needed, not in original scope.",
+      "tag": "Extra work found",
+      "details": "Additional drain repair needed, not in original scope. Secondary blockage found within internal parapet drainage pipe.",
+      "images": [
+        "image-1",
+        "image-2",
+        "image-3"
+      ],
+      "notePlaceholder": "Outcome of the call, what was agreed",
+      "initialNote": ""
+    }
+  ]
+}

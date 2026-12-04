@@ -1,0 +1,761 @@
+{
+  "activeCount": 22,
+  "archivedCount": 3,
+  "serviceFilters": ["Roofing", "HVAC", "Both"],
+  "portalFilters": ["Active", "Invited", "Not set up"],
+  "clients": [
+    {
+      "id": "harbor-group",
+      "name": "Harbor Group",
+      "address": "400 Harbor Rd, Chicago",
+      "contact": "Maria Lopez",
+      "phone": "(312) 555-0148",
+      "email": "maria@harborgroup.com",
+      "buildings": 3,
+      "openJobs": 2,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "412 Harbor Rd",
+        "password": "Maria Lopez",
+        "address": "400 Harbor Rd, Chicago",
+        "phone": "(312) 555-0148",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "412 Harbor Rd",
+        "password": "Maria Lopez"
+      },
+      "linkedBuildings": [
+        {
+          "name": "Harbor Bistro Punch Merchant",
+          "sqFt": "3,100",
+          "type": "Roofing",
+          "openJobs": 0
+        },
+        {
+          "name": "Harbor Annex",
+          "sqFt": "2,900",
+          "type": "Roofing",
+          "openJobs": 1
+        },
+        {
+          "name": "Harbor",
+          "sqFt": "2,400",
+          "type": "Roofing",
+          "openJobs": 1
+        }
+      ]
+    },
+    {
+      "id": "midwest-realty",
+      "name": "Midwest Realty",
+      "address": "340 N Clark St",
+      "contact": "Dana Whitfield",
+      "phone": "(312) 555-0192",
+      "email": "dana@midwestrealty.com",
+      "buildings": 2,
+      "openJobs": 1,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "340 N Clark St",
+        "password": "Dana Whitfield",
+        "address": "340 N Clark St, Chicago",
+        "phone": "(312) 555-0192",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "340 N Clark St",
+        "password": "Dana Whitfield"
+      },
+      "linkedBuildings": [
+        {
+          "name": "340 Clark St",
+          "sqFt": "12,100",
+          "type": "Both",
+          "openJobs": 1
+        },
+        {
+          "name": "Fulton Market Hub",
+          "sqFt": "15,800",
+          "type": "Roofing",
+          "openJobs": 0
+        }
+      ]
+    },
+    {
+      "id": "el-chato-llc",
+      "name": "El Chato LLC",
+      "address": "2210 W 26th St",
+      "contact": "Carlos Rivera",
+      "phone": "(312) 555-0133",
+      "email": "carlos@elchato.com",
+      "buildings": 1,
+      "openJobs": 1,
+      "services": "Roofing",
+      "portal": "Invited",
+      "status": "Active",
+      "portalLogin": {
+        "username": "2210 W 26th St",
+        "password": "Carlos Rivera",
+        "address": "2210 W 26th St, Chicago",
+        "phone": "(312) 555-0133",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "2210 W 26th St",
+        "password": "Carlos Rivera"
+      },
+      "linkedBuildings": [
+        {
+          "name": "Taqueria El Chato",
+          "sqFt": "4,300",
+          "type": "Roofing",
+          "openJobs": 1
+        }
+      ]
+    },
+    {
+      "id": "lakeview-holdings",
+      "name": "Lakeview Holdings",
+      "address": "3100 N Broadway",
+      "contact": "Priya Shah",
+      "phone": "(312) 555-0164",
+      "email": "priya@lakeview.com",
+      "buildings": 4,
+      "openJobs": 3,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "3100 N Broadway",
+        "password": "Priya Shah",
+        "address": "3100 N Broadway, Chicago",
+        "phone": "(312) 555-0164",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "3100 N Broadway",
+        "password": "Priya Shah"
+      },
+      "linkedBuildings": [
+        {
+          "name": "Lakeview Plaza",
+          "sqFt": "21,000",
+          "type": "Both",
+          "openJobs": 3
+        }
+      ]
+    },
+    {
+      "id": "northside-dental",
+      "name": "Northside Dental",
+      "address": "880 W Belmont Ave",
+      "contact": "Tom Becker",
+      "phone": "(312) 555-0177",
+      "email": "tom@northsidedental.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "HVAC",
+      "portal": "Not set up",
+      "status": "Active",
+      "portalLogin": {
+        "username": "880 W Belmont Ave",
+        "password": "Tom Becker",
+        "address": "880 W Belmont Ave, Chicago",
+        "phone": "(312) 555-0177",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": false,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "880 W Belmont Ave",
+        "password": "Tom Becker"
+      },
+      "linkedBuildings": [
+        {
+          "name": "Northside Clinic",
+          "sqFt": "3,400",
+          "type": "HVAC",
+          "openJobs": 0
+        }
+      ]
+    },
+    {
+      "id": "summit-real-estate",
+      "name": "Summit Real Estate",
+      "address": "2100 N Clark St",
+      "contact": "Rachel Green",
+      "phone": "(312) 555-0188",
+      "email": "rachel@summitre.com",
+      "buildings": 3,
+      "openJobs": 2,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "2100 N Clark St",
+        "password": "Rachel Green",
+        "address": "2100 N Clark St, Chicago",
+        "phone": "(312) 555-0188",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "2100 N Clark St",
+        "password": "Rachel Green"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "apex-logistics",
+      "name": "Apex Logistics",
+      "address": "600 W Adams St",
+      "contact": "Marcus Bell",
+      "phone": "(312) 555-0112",
+      "email": "marcus@apexlogistics.com",
+      "buildings": 2,
+      "openJobs": 0,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "600 W Adams St",
+        "password": "Marcus Bell",
+        "address": "600 W Adams St, Chicago",
+        "phone": "(312) 555-0112",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "600 W Adams St",
+        "password": "Marcus Bell"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "clark-properties",
+      "name": "Clark Properties",
+      "address": "5300 S Harper Ave",
+      "contact": "Lisa Ray",
+      "phone": "(312) 555-0155",
+      "email": "lisa@clarkproperties.com",
+      "buildings": 2,
+      "openJobs": 1,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "5300 S Harper Ave",
+        "password": "Lisa Ray",
+        "address": "5300 S Harper Ave, Chicago",
+        "phone": "(312) 555-0155",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "5300 S Harper Ave",
+        "password": "Lisa Ray"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "bucktown-retail",
+      "name": "Bucktown Retail Partners",
+      "address": "1900 N Damen Ave",
+      "contact": "Aaron Paul",
+      "phone": "(312) 555-0121",
+      "email": "aaron@bucktownretail.com",
+      "buildings": 1,
+      "openJobs": 2,
+      "services": "Roofing",
+      "portal": "Invited",
+      "status": "Active",
+      "portalLogin": {
+        "username": "1900 N Damen Ave",
+        "password": "Aaron Paul",
+        "address": "1900 N Damen Ave, Chicago",
+        "phone": "(312) 555-0121",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "1900 N Damen Ave",
+        "password": "Aaron Paul"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "logan-square-eats",
+      "name": "Logan Square Eats",
+      "address": "2500 N Milwaukee Ave",
+      "contact": "Elena Ortiz",
+      "phone": "(312) 555-0199",
+      "email": "elena@loganeats.com",
+      "buildings": 2,
+      "openJobs": 0,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "2500 N Milwaukee Ave",
+        "password": "Elena Ortiz",
+        "address": "2500 N Milwaukee Ave, Chicago",
+        "phone": "(312) 555-0199",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "2500 N Milwaukee Ave",
+        "password": "Elena Ortiz"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "west-town-lofts",
+      "name": "West Town Lofts",
+      "address": "1450 W Chicago Ave",
+      "contact": "David Miller",
+      "phone": "(312) 555-0144",
+      "email": "david@westtownlofts.com",
+      "buildings": 1,
+      "openJobs": 1,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "1450 W Chicago Ave",
+        "password": "David Miller",
+        "address": "1450 W Chicago Ave, Chicago",
+        "phone": "(312) 555-0144",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "1450 W Chicago Ave",
+        "password": "David Miller"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "river-west-ventures",
+      "name": "River West Ventures",
+      "address": "800 W Grand Ave",
+      "contact": "Sarah Jenkins",
+      "phone": "(312) 555-0167",
+      "email": "sarah@riverwest.com",
+      "buildings": 2,
+      "openJobs": 0,
+      "services": "Both",
+      "portal": "Not set up",
+      "status": "Active",
+      "portalLogin": {
+        "username": "800 W Grand Ave",
+        "password": "Sarah Jenkins",
+        "address": "800 W Grand Ave, Chicago",
+        "phone": "(312) 555-0167",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "800 W Grand Ave",
+        "password": "Sarah Jenkins"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "pilsen-arts-hub",
+      "name": "Pilsen Arts Hub",
+      "address": "1800 S Blue Island Ave",
+      "contact": "Mateo Hernandez",
+      "phone": "(312) 555-0182",
+      "email": "mateo@pilsenarts.com",
+      "buildings": 2,
+      "openJobs": 1,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "1800 S Blue Island Ave",
+        "password": "Mateo Hernandez",
+        "address": "1800 S Blue Island Ave, Chicago",
+        "phone": "(312) 555-0182",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "1800 S Blue Island Ave",
+        "password": "Mateo Hernandez"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "lincoln-square-market",
+      "name": "Lincoln Square Market",
+      "address": "4700 N Lincoln Ave",
+      "contact": "Hannah Schmidt",
+      "phone": "(312) 555-0125",
+      "email": "hannah@lincolnsquare.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "HVAC",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "4700 N Lincoln Ave",
+        "password": "Hannah Schmidt",
+        "address": "4700 N Lincoln Ave, Chicago",
+        "phone": "(312) 555-0125",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": false,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "4700 N Lincoln Ave",
+        "password": "Hannah Schmidt"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "loop-tower-mgmt",
+      "name": "Loop Tower Mgmt",
+      "address": "200 S Michigan Ave",
+      "contact": "Brian Cooper",
+      "phone": "(312) 555-0158",
+      "email": "brian@looptower.com",
+      "buildings": 3,
+      "openJobs": 2,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "200 S Michigan Ave",
+        "password": "Brian Cooper",
+        "address": "200 S Michigan Ave, Chicago",
+        "phone": "(312) 555-0158",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "200 S Michigan Ave",
+        "password": "Brian Cooper"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "bridgeport-logistics",
+      "name": "Bridgeport Logistics",
+      "address": "3200 S Morgan St",
+      "contact": "Kevin Kelly",
+      "phone": "(312) 555-0171",
+      "email": "kevin@bridgeport.com",
+      "buildings": 2,
+      "openJobs": 0,
+      "services": "Roofing",
+      "portal": "Invited",
+      "status": "Active",
+      "portalLogin": {
+        "username": "3200 S Morgan St",
+        "password": "Kevin Kelly",
+        "address": "3200 S Morgan St, Chicago",
+        "phone": "(312) 555-0171",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "3200 S Morgan St",
+        "password": "Kevin Kelly"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "ravenswood-creative",
+      "name": "Ravenswood Creative",
+      "address": "4400 N Ravenswood Ave",
+      "contact": "Zoe Walker",
+      "phone": "(312) 555-0136",
+      "email": "zoe@ravenswoodcreative.com",
+      "buildings": 3,
+      "openJobs": 1,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "4400 N Ravenswood Ave",
+        "password": "Zoe Walker",
+        "address": "4400 N Ravenswood Ave, Chicago",
+        "phone": "(312) 555-0136",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "4400 N Ravenswood Ave",
+        "password": "Zoe Walker"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "gold-coast-realty",
+      "name": "Gold Coast Realty",
+      "address": "1100 N Lake Shore Dr",
+      "contact": "Charlotte Vance",
+      "phone": "(312) 555-0109",
+      "email": "charlotte@goldcoastrealty.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "Roofing",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "1100 N Lake Shore Dr",
+        "password": "Charlotte Vance",
+        "address": "1100 N Lake Shore Dr, Chicago",
+        "phone": "(312) 555-0109",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "1100 N Lake Shore Dr",
+        "password": "Charlotte Vance"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "hyde-park-holdings",
+      "name": "Hyde Park Holdings",
+      "address": "5300 S Harper Ave",
+      "contact": "Anthony Vance",
+      "phone": "(312) 555-0149",
+      "email": "anthony@hydeparkholdings.com",
+      "buildings": 2,
+      "openJobs": 1,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "5300 S Harper Ave",
+        "password": "Anthony Vance",
+        "address": "5300 S Harper Ave, Chicago",
+        "phone": "(312) 555-0149",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "5300 S Harper Ave",
+        "password": "Anthony Vance"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "uptown-theatre-co",
+      "name": "Uptown Theatre Co",
+      "address": "4800 N Broadway",
+      "contact": "Julian Ross",
+      "phone": "(312) 555-0178",
+      "email": "julian@uptowntheatre.com",
+      "buildings": 2,
+      "openJobs": 1,
+      "services": "Roofing",
+      "portal": "Not set up",
+      "status": "Active",
+      "portalLogin": {
+        "username": "4800 N Broadway",
+        "password": "Julian Ross",
+        "address": "4800 N Broadway, Chicago",
+        "phone": "(312) 555-0178",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "4800 N Broadway",
+        "password": "Julian Ross"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "west-loop-bites",
+      "name": "West Loop Bites",
+      "address": "900 W Randolph St",
+      "contact": "Chef Antonio",
+      "phone": "(312) 555-0193",
+      "email": "antonio@westloopbites.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "Both",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "900 W Randolph St",
+        "password": "Chef Antonio",
+        "address": "900 W Randolph St, Chicago",
+        "phone": "(312) 555-0193",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "900 W Randolph St",
+        "password": "Chef Antonio"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "chicago-athletic-annex",
+      "name": "Chicago Athletic Annex",
+      "address": "71 E Madison St",
+      "contact": "Paul Newman",
+      "phone": "(312) 555-0129",
+      "email": "paul@athleticannex.com",
+      "buildings": 1,
+      "openJobs": 1,
+      "services": "HVAC",
+      "portal": "Active",
+      "status": "Active",
+      "portalLogin": {
+        "username": "71 E Madison St",
+        "password": "Paul Newman",
+        "address": "71 E Madison St, Chicago",
+        "phone": "(312) 555-0129",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": false,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "71 E Madison St",
+        "password": "Paul Newman"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "old-town-studios",
+      "name": "Old Town Studios",
+      "address": "1400 N Wells St",
+      "contact": "Grace Hopper",
+      "phone": "(312) 555-0160",
+      "email": "grace@oldtownstudios.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "Roofing",
+      "portal": "Not set up",
+      "status": "Archived",
+      "portalLogin": {
+        "username": "1400 N Wells St",
+        "password": "Grace Hopper",
+        "address": "1400 N Wells St, Chicago",
+        "phone": "(312) 555-0160",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "1400 N Wells St",
+        "password": "Grace Hopper"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "clybourn-antiques",
+      "name": "Clybourn Antiques",
+      "address": "2000 N Clybourn Ave",
+      "contact": "Howard Smith",
+      "phone": "(312) 555-0184",
+      "email": "howard@clybournantiques.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "Both",
+      "portal": "Not set up",
+      "status": "Archived",
+      "portalLogin": {
+        "username": "2000 N Clybourn Ave",
+        "password": "Howard Smith",
+        "address": "2000 N Clybourn Ave, Chicago",
+        "phone": "(312) 555-0184",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": true
+      },
+      "custodianLogin": {
+        "username": "2000 N Clybourn Ave",
+        "password": "Howard Smith"
+      },
+      "linkedBuildings": []
+    },
+    {
+      "id": "archer-storage",
+      "name": "Archer Storage Corp",
+      "address": "3800 S Archer Ave",
+      "contact": "Frank Miller",
+      "phone": "(312) 555-0138",
+      "email": "frank@archerstorage.com",
+      "buildings": 1,
+      "openJobs": 0,
+      "services": "Roofing",
+      "portal": "Not set up",
+      "status": "Archived",
+      "portalLogin": {
+        "username": "3800 S Archer Ave",
+        "password": "Frank Miller",
+        "address": "3800 S Archer Ave, Chicago",
+        "phone": "(312) 555-0138",
+        "clientInfo": "Always On",
+        "buildings": "Always On",
+        "roofing": true,
+        "hvac": false
+      },
+      "custodianLogin": {
+        "username": "3800 S Archer Ave",
+        "password": "Frank Miller"
+      },
+      "linkedBuildings": []
+    }
+  ]
+}

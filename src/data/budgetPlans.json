@@ -1,0 +1,71 @@
+[
+  {
+    "id": "BP-001",
+    "name": "APS Five-Year Roof Plan",
+    "client": "APS Property Group",
+    "status": "Draft",
+    "firstYear": 2027,
+    "years": 5,
+    "annualCap": 2500000,
+    "annualPmAmount": 481384.6,
+    "currentYearCapital": 600000,
+    "rates": {
+      "restorePerSqFt": 12,
+      "replacePerSqFt": 25
+    },
+    "sections": [
+      {
+        "id": "BS-001",
+        "building": "East High Campus",
+        "sectionName": "Section A",
+        "installYear": 2010,
+        "system": "EPDM",
+        "area": 12500,
+        "condition": "Fair",
+        "action": "Restore",
+        "year": 2027,
+        "notes": ""
+      },
+      {
+        "id": "BS-002",
+        "building": "East High Campus",
+        "sectionName": "Section B",
+        "installYear": 2017,
+        "system": "Shingle",
+        "area": 8300,
+        "condition": "Good",
+        "action": "Defer",
+        "year": 2028,
+        "notes": ""
+      },
+      {
+        "id": "BS-003",
+        "building": "West Medical Center",
+        "sectionName": "Main Roof",
+        "installYear": 2005,
+        "system": "BUR",
+        "area": 18000,
+        "condition": "Poor",
+        "action": "Replace",
+        "year": 2029,
+        "notes": ""
+      }
+    ]
+  },
+  {
+    "id": "BP-002",
+    "name": "Summit Three-Year Plan",
+    "client": "Summit Holdings",
+    "status": "Active",
+    "firstYear": 2027,
+    "years": 3,
+    "annualCap": 1200000,
+    "annualPmAmount": 120000,
+    "currentYearCapital": 0,
+    "rates": {
+      "restorePerSqFt": 12,
+      "replacePerSqFt": 25
+    },
+    "sections": []
+  }
+]

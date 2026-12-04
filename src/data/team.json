@@ -1,0 +1,195 @@
+{
+  "activeCount": 5,
+  "inactiveCount": 1,
+  "roles": ["Technician", "Admin"],
+  "statuses": ["On duty", "Off today", "Admin"],
+  "members": [
+    {
+      "id": "alex-morgan",
+      "name": "Alex Morgan",
+      "email": "alex@irsroofing.com",
+      "role": "Technician",
+      "jobs": 6,
+      "capacity": "75%",
+      "skills": "Roofing",
+      "status": "On duty",
+      "activeStatus": "Active",
+      "subtitle": "Technician · Roofing & HVAC · alex@irsroofing.com",
+      "workload": {
+        "text": "6 of 8 jobs",
+        "capacityText": "75% of weekly capacity",
+        "percentage": 75,
+        "note": "2 jobs due today · 1 awaiting approval"
+      },
+      "assignedJobs": [
+        {
+          "job": "L-00147",
+          "due": "Today",
+          "status": "In Progress",
+          "priority": "High"
+        },
+        {
+          "job": "RPM-00112",
+          "due": "Nov 12",
+          "status": "New",
+          "priority": "Normal"
+        },
+        {
+          "job": "HPM-00089",
+          "due": "Nov 14",
+          "status": "Completed",
+          "priority": "Normal"
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00147",
+          "type": "Leak",
+          "status": "In Progress"
+        },
+        {
+          "reference": "L-00139",
+          "type": "Leak",
+          "status": "Needs Approval"
+        },
+        {
+          "reference": "RPM-00071",
+          "type": "Roofing PM",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "dana-kim",
+      "name": "Dana Kim",
+      "email": "dana@irsroofing.com",
+      "role": "Technician",
+      "jobs": 5,
+      "capacity": "63%",
+      "skills": "HVAC",
+      "status": "On duty",
+      "activeStatus": "Active",
+      "subtitle": "Technician · HVAC Specialist · dana@irsroofing.com",
+      "workload": {
+        "text": "5 of 8 jobs",
+        "capacityText": "63% of weekly capacity",
+        "percentage": 63,
+        "note": "1 job due today · 0 awaiting approval"
+      },
+      "assignedJobs": [
+        {
+          "job": "HPM-00092",
+          "due": "Today",
+          "status": "In Progress",
+          "priority": "High"
+        },
+        {
+          "job": "RPM-00108",
+          "due": "Nov 15",
+          "status": "New",
+          "priority": "Normal"
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "HPM-00092",
+          "type": "HVAC PM",
+          "status": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "jordan-ruiz",
+      "name": "Jordan Ruiz",
+      "email": "jordan@irsroofing.com",
+      "role": "Technician",
+      "jobs": 3,
+      "capacity": "38%",
+      "skills": "Roofing",
+      "status": "On duty",
+      "activeStatus": "Active",
+      "subtitle": "Technician · Commercial Roofing · jordan@irsroofing.com",
+      "workload": {
+        "text": "3 of 8 jobs",
+        "capacityText": "38% of weekly capacity",
+        "percentage": 38,
+        "note": "0 jobs due today · 1 awaiting approval"
+      },
+      "assignedJobs": [
+        {
+          "job": "RPM-00098",
+          "due": "Tomorrow",
+          "status": "In Progress",
+          "priority": "Normal"
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "RPM-00098",
+          "type": "Roofing PM",
+          "status": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "sam-patel",
+      "name": "Sam Patel",
+      "email": "sam@irsroofing.com",
+      "role": "Technician",
+      "jobs": 0,
+      "capacity": "0%",
+      "skills": "HVAC",
+      "status": "Off today",
+      "activeStatus": "Active",
+      "subtitle": "Technician · HVAC Diagnostics · sam@irsroofing.com",
+      "workload": {
+        "text": "0 of 8 jobs",
+        "capacityText": "0% of weekly capacity",
+        "percentage": 0,
+        "note": "On leave today"
+      },
+      "assignedJobs": [],
+      "recentJobs": []
+    },
+    {
+      "id": "mikey",
+      "name": "Mikey",
+      "email": "mikey@irsroofing.com",
+      "role": "Admin",
+      "jobs": "—",
+      "capacity": "—",
+      "skills": "All",
+      "status": "Admin",
+      "activeStatus": "Active",
+      "subtitle": "Lead Administrator · Operations · mikey@irsroofing.com",
+      "workload": {
+        "text": "Full Oversight",
+        "capacityText": "Administrative Lead",
+        "percentage": 100,
+        "note": "All queues supervised"
+      },
+      "assignedJobs": [],
+      "recentJobs": []
+    },
+    {
+      "id": "chris-taylor",
+      "name": "Chris Taylor",
+      "email": "chris@irsroofing.com",
+      "role": "Technician",
+      "jobs": 0,
+      "capacity": "0%",
+      "skills": "Roofing",
+      "status": "Inactive",
+      "activeStatus": "Inactive",
+      "subtitle": "Former Technician · Roofing · chris@irsroofing.com",
+      "workload": {
+        "text": "0 of 8 jobs",
+        "capacityText": "Inactive member",
+        "percentage": 0,
+        "note": "Account deactivated"
+      },
+      "assignedJobs": [],
+      "recentJobs": []
+    }
+  ]
+}

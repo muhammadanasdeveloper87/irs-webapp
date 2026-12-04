@@ -1,0 +1,20 @@
+[
+  {
+    "id": "HU-001",
+    "unitName": "RTU-01",
+    "building": "East High Campus",
+    "equipmentType": "Rooftop Unit",
+    "furnaceEfficiency": 80,
+    "maintenancePlan": "Quarterly",
+    "isArchived": false
+  },
+  {
+    "id": "HU-002",
+    "unitName": "RTU-04",
+    "building": "Summit Distribution",
+    "equipmentType": "HVAC Unit",
+    "furnaceEfficiency": 90,
+    "maintenancePlan": "Semiannual",
+    "isArchived": false
+  }
+]

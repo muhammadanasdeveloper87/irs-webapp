@@ -1,0 +1,43 @@
+
+[
+  {
+    "id": "RS-001",
+    "sectionName": "Section A",
+    "building": "East High Campus",
+    "roofSystem": "EPDM",
+    "area": "12,500 sq ft",
+    "installYear": "2010",
+    "condition": "Fair",
+    "isArchived": false
+  },
+  {
+    "id": "RS-002",
+    "sectionName": "Section B",
+    "building": "East High Campus",
+    "roofSystem": "Shingle",
+    "area": "8,300 sq ft",
+    "installYear": "2017",
+    "condition": "Good",
+    "isArchived": false
+  },
+  {
+    "id": "RS-003",
+    "sectionName": "Main Roof",
+    "building": "West Medical Center",
+    "roofSystem": "BUR",
+    "area": "18,000 sq ft",
+    "installYear": "2005",
+    "condition": "Poor",
+    "isArchived": false
+  },
+  {
+    "id": "RS-004",
+    "sectionName": "Warehouse Roof",
+    "building": "Summit Distribution",
+    "roofSystem": "EPDM",
+    "area": "24,000 sq ft",
+    "installYear": "2013",
+    "condition": "Fair",
+    "isArchived": false
+  }
+]

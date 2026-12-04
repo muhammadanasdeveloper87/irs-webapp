@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #f0f9ff; --color-brand-100: #e0f2fe; --color-brand-200: #bae6fd;
+  --color-brand-300: #7dd3fc; --color-brand-400: #38bdf8; --color-brand-500: #0ea5e9;
+  --color-brand-600: #0284c7; --color-sidebar: #0d1829; --color-sidebar-card: #162338;
+  --color-page: #f4f7fb;
+  --animate-fade-in: fade-in 180ms ease-out both;
+  --animate-pop-in: pop-in 180ms ease-out both;
+  @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.97) } to { opacity: 1; transform: scale(1) } }
+}
+@layer base {
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 320px; background: var(--color-page); color: #1e293b; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

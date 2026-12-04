@@ -1,0 +1,664 @@
+{
+  "activeCount": 18,
+  "archivedCount": 4,
+  "clients": [
+    "Harbor Group",
+    "Midwest Realty",
+    "El Chato LLC",
+    "Lakeview Holdings",
+    "Clark Properties",
+    "Summit Real Estate",
+    "Apex Logistics"
+  ],
+  "warranties": [
+    "Active",
+    "Expiring",
+    "None"
+  ],
+  "buildings": [
+    {
+      "id": "harbor-bistro",
+      "name": "Harbor Bistro Punch Merchant",
+      "address": "412 Harbor Rd",
+      "client": "Harbor Group",
+      "sections": 3,
+      "sqFt": "8,400",
+      "openJobs": 2,
+      "warranty": "Active · 2031",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Section A",
+          "sqFt": "3,100",
+          "warranty": "Active · 2031",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        },
+        {
+          "section": "Section B",
+          "sqFt": "2,900",
+          "warranty": "Active · 2031",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "Section C",
+          "sqFt": "2,400",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00147",
+          "type": "Leak",
+          "status": "In Progress"
+        },
+        {
+          "reference": "L-00139",
+          "type": "Leak",
+          "status": "Needs Approval"
+        },
+        {
+          "reference": "RPM-00071",
+          "type": "Roofing PM",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "340-clark",
+      "name": "340 Clark St",
+      "address": "340 N Clark St",
+      "client": "Midwest Realty",
+      "sections": 2,
+      "sqFt": "12,100",
+      "openJobs": 1,
+      "warranty": "Active · 2029",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Section A",
+          "sqFt": "7,000",
+          "warranty": "Active · 2029",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "Section B",
+          "sqFt": "5,100",
+          "warranty": "Active · 2029",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "RPM-00098",
+          "type": "Roofing PM",
+          "status": "Needs Approval"
+        },
+        {
+          "reference": "HPM-00089",
+          "type": "HVAC PM",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "taqueria-el-chato",
+      "name": "Taqueria El Chato",
+      "address": "2210 W 26th St",
+      "client": "El Chato LLC",
+      "sections": 1,
+      "sqFt": "4,300",
+      "openJobs": 1,
+      "warranty": "Expiring · 2026",
+      "warrantyStatus": "expiring",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Main Section",
+          "sqFt": "4,300",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00151",
+          "type": "Leak",
+          "status": "Needs Approval"
+        }
+      ]
+    },
+    {
+      "id": "wicker-park-annex",
+      "name": "Wicker Park Annex",
+      "address": "1620 N Milwaukee Ave",
+      "client": "Harbor Group",
+      "sections": 1,
+      "sqFt": "5,600",
+      "openJobs": 0,
+      "warranty": "Active · 2030",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Section A",
+          "sqFt": "5,600",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "RPM-00062",
+          "type": "Roofing PM",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "lakeview-plaza",
+      "name": "Lakeview Plaza",
+      "address": "3100 N Broadway",
+      "client": "Lakeview Holdings",
+      "sections": 4,
+      "sqFt": "21,000",
+      "openJobs": 3,
+      "warranty": "None",
+      "warrantyStatus": "none",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "North Section",
+          "sqFt": "6,000",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 1
+        },
+        {
+          "section": "South Section",
+          "sqFt": "5,500",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 1
+        },
+        {
+          "section": "Center Core",
+          "sqFt": "4,500",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 0
+        },
+        {
+          "section": "Atrium Roof",
+          "sqFt": "5,000",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00135",
+          "type": "Leak",
+          "status": "In Progress"
+        },
+        {
+          "reference": "HPM-00088",
+          "type": "HVAC PM",
+          "status": "Completed"
+        },
+        {
+          "reference": "CUS-00004",
+          "type": "Custom",
+          "status": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "fulton-market-hub",
+      "name": "Fulton Market Hub",
+      "address": "1000 W Fulton Market",
+      "client": "Midwest Realty",
+      "sections": 2,
+      "sqFt": "15,800",
+      "openJobs": 1,
+      "warranty": "Active · 2032",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "West Wing",
+          "sqFt": "8,000",
+          "warranty": "Active · 2032",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "East Wing",
+          "sqFt": "7,800",
+          "warranty": "Active · 2032",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "RPM-00084",
+          "type": "Roofing PM",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "lincoln-park-center",
+      "name": "Lincoln Park Center",
+      "address": "2100 N Clark St",
+      "client": "Summit Real Estate",
+      "sections": 3,
+      "sqFt": "18,400",
+      "openJobs": 2,
+      "warranty": "Active · 2028",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Main Building",
+          "sqFt": "10,400",
+          "warranty": "Active · 2028",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "Retail Wing",
+          "sqFt": "8,000",
+          "warranty": "Active · 2028",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00122",
+          "type": "Leak",
+          "status": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "west-loop-tower",
+      "name": "West Loop Tower",
+      "address": "600 W Adams St",
+      "client": "Apex Logistics",
+      "sections": 2,
+      "sqFt": "24,500",
+      "openJobs": 0,
+      "warranty": "Active · 2033",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Tower Roof",
+          "sqFt": "14,500",
+          "warranty": "Active · 2033",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        },
+        {
+          "section": "Podium Deck",
+          "sqFt": "10,000",
+          "warranty": "Active · 2033",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "south-loop-depot",
+      "name": "South Loop Depot",
+      "address": "1200 S Michigan Ave",
+      "client": "Harbor Group",
+      "sections": 1,
+      "sqFt": "9,200",
+      "openJobs": 1,
+      "warranty": "Expiring · 2026",
+      "warrantyStatus": "expiring",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Warehouse Roof",
+          "sqFt": "9,200",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": [
+        {
+          "reference": "L-00140",
+          "type": "Leak",
+          "status": "Completed"
+        }
+      ]
+    },
+    {
+      "id": "river-north-point",
+      "name": "River North Point",
+      "address": "350 W Grand Ave",
+      "client": "Midwest Realty",
+      "sections": 3,
+      "sqFt": "14,700",
+      "openJobs": 1,
+      "warranty": "Active · 2030",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Section 1",
+          "sqFt": "5,000",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        },
+        {
+          "section": "Section 2",
+          "sqFt": "4,700",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "Section 3",
+          "sqFt": "5,000",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "logan-square-plaza",
+      "name": "Logan Square Plaza",
+      "address": "2500 N Milwaukee Ave",
+      "client": "El Chato LLC",
+      "sections": 2,
+      "sqFt": "7,800",
+      "openJobs": 0,
+      "warranty": "Active · 2031",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Storefront A",
+          "sqFt": "4,000",
+          "warranty": "Active · 2031",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        },
+        {
+          "section": "Storefront B",
+          "sqFt": "3,800",
+          "warranty": "Active · 2031",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "pilsen-gateway",
+      "name": "Pilsen Gateway",
+      "address": "1800 S Blue Island Ave",
+      "client": "El Chato LLC",
+      "sections": 2,
+      "sqFt": "6,500",
+      "openJobs": 1,
+      "warranty": "None",
+      "warrantyStatus": "none",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Main Roof",
+          "sqFt": "6,500",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 1
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "bucktown-lofts",
+      "name": "Bucktown Lofts",
+      "address": "1900 N Damen Ave",
+      "client": "Harbor Group",
+      "sections": 1,
+      "sqFt": "11,200",
+      "openJobs": 2,
+      "warranty": "Active · 2029",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Residential Deck",
+          "sqFt": "11,200",
+          "warranty": "Active · 2029",
+          "warrantyStatus": "active",
+          "openJobs": 2
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "bridgeport-workshops",
+      "name": "Bridgeport Workshops",
+      "address": "3200 S Morgan St",
+      "client": "Summit Real Estate",
+      "sections": 2,
+      "sqFt": "16,000",
+      "openJobs": 0,
+      "warranty": "Active · 2030",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Shop 1",
+          "sqFt": "8,000",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        },
+        {
+          "section": "Shop 2",
+          "sqFt": "8,000",
+          "warranty": "Active · 2030",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "ravenswood-studios",
+      "name": "Ravenswood Studios",
+      "address": "4400 N Ravenswood Ave",
+      "client": "Lakeview Holdings",
+      "sections": 3,
+      "sqFt": "13,500",
+      "openJobs": 1,
+      "warranty": "Expiring · 2026",
+      "warrantyStatus": "expiring",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Studio A",
+          "sqFt": "5,000",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 1
+        },
+        {
+          "section": "Studio B",
+          "sqFt": "4,500",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 0
+        },
+        {
+          "section": "Studio C",
+          "sqFt": "4,000",
+          "warranty": "Expiring · 2026",
+          "warrantyStatus": "expiring",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "gold-coast-terrace",
+      "name": "Gold Coast Terrace",
+      "address": "1100 N Lake Shore Dr",
+      "client": "Midwest Realty",
+      "sections": 1,
+      "sqFt": "8,900",
+      "openJobs": 0,
+      "warranty": "Active · 2034",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Penthouse Roof",
+          "sqFt": "8,900",
+          "warranty": "Active · 2034",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "hyde-park-commons",
+      "name": "Hyde Park Commons",
+      "address": "5300 S Harper Ave",
+      "client": "Clark Properties",
+      "sections": 2,
+      "sqFt": "17,300",
+      "openJobs": 1,
+      "warranty": "Active · 2028",
+      "warrantyStatus": "active",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "North Section",
+          "sqFt": "9,000",
+          "warranty": "Active · 2028",
+          "warrantyStatus": "active",
+          "openJobs": 1
+        },
+        {
+          "section": "South Section",
+          "sqFt": "8,300",
+          "warranty": "Active · 2028",
+          "warrantyStatus": "active",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "uptown-theatre-annex",
+      "name": "Uptown Theatre Annex",
+      "address": "4800 N Broadway",
+      "client": "Lakeview Holdings",
+      "sections": 2,
+      "sqFt": "14,200",
+      "openJobs": 1,
+      "warranty": "None",
+      "warrantyStatus": "none",
+      "status": "Active",
+      "roofSections": [
+        {
+          "section": "Auditorium Roof",
+          "sqFt": "10,000",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 1
+        },
+        {
+          "section": "Lobby Roof",
+          "sqFt": "4,200",
+          "warranty": "None",
+          "warrantyStatus": "none",
+          "openJobs": 0
+        }
+      ],
+      "recentJobs": []
+    },
+    {
+      "id": "old-town-warehouse",
+      "name": "Old Town Warehouse",
+      "address": "1400 N Wells St",
+      "client": "Harbor Group",
+      "sections": 2,
+      "sqFt": "9,800",
+      "openJobs": 0,
+      "warranty": "Expired · 2024",
+      "warrantyStatus": "expired",
+      "status": "Archived",
+      "roofSections": [],
+      "recentJobs": []
+    },
+    {
+      "id": "clybourn-station",
+      "name": "Clybourn Station",
+      "address": "2000 N Clybourn Ave",
+      "client": "Midwest Realty",
+      "sections": 1,
+      "sqFt": "6,400",
+      "openJobs": 0,
+      "warranty": "None",
+      "warrantyStatus": "none",
+      "status": "Archived",
+      "roofSections": [],
+      "recentJobs": []
+    },
+    {
+      "id": "devon-avenue-market",
+      "name": "Devon Avenue Market",
+      "address": "2600 W Devon Ave",
+      "client": "El Chato LLC",
+      "sections": 3,
+      "sqFt": "15,200",
+      "openJobs": 0,
+      "warranty": "Expired · 2023",
+      "warrantyStatus": "expired",
+      "status": "Archived",
+      "roofSections": [],
+      "recentJobs": []
+    },
+    {
+      "id": "archer-logistics-bay",
+      "name": "Archer Logistics Bay",
+      "address": "3800 S Archer Ave",
+      "client": "Apex Logistics",
+      "sections": 2,
+      "sqFt": "22,000",
+      "openJobs": 0,
+      "warranty": "None",
+      "warrantyStatus": "none",
+      "status": "Archived",
+      "roofSections": [],
+      "recentJobs": []
+    }
+  ]
+}

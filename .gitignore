@@ -1,0 +1,7 @@
+node_modules
+.next
+build
+
+# Local system files and migration scratch
+.DS_Store
+work/

@@ -1,0 +1,20 @@
+[
+  {
+    "username": "adminUser",
+    "password": "password123",
+    "name": "adminUser",
+    "role": "Admin"
+  },
+  {
+    "username": "clientUser",
+    "password": "password123",
+    "name": "clientUser",
+    "role": "client"
+  },
+  {
+    "username": "custodianUser",
+    "password": "password123",
+    "name": "custodianUser",
+    "role": "custodian"
+  }
+]

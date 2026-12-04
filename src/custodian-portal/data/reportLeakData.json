@@ -1,0 +1,37 @@
+{
+  "firstReferenceNumber": 152,
+  "buildings": [
+    {
+      "name": "Harbor Bistro Punch Merchant",
+      "shortName": "Harbor Bistro",
+      "sections": [
+        { "name": "Section A", "area": 8400 },
+        { "name": "Section B", "area": 3200 },
+        { "name": "Section C", "area": 2950 },
+        { "name": "Section D", "area": 1800 }
+      ]
+    },
+    {
+      "name": "Harbor Bistro Warehouse",
+      "shortName": "Harbor Warehouse",
+      "sections": [
+        { "name": "Section A", "area": 5600 },
+        { "name": "Section B", "area": 4100 }
+      ]
+    }
+  ],
+  "demoValues": {
+    "firstName": "Maria",
+    "lastName": "Lopez",
+    "phone": "(312) 555-0100",
+    "email": "maria@harborbistro.com",
+    "building": "Harbor Bistro Punch Merchant",
+    "section": "Section B",
+    "description": "Water staining spreading across the dining-room ceiling near the kitchen wall, worse after rain.",
+    "severity": "Dripping",
+    "photos": [
+      { "id": "sample-1", "name": "Sample photo 1", "url": null, "file": null },
+      { "id": "sample-2", "name": "Sample photo 2", "url": null, "file": null }
+    ]
+  }
+}
