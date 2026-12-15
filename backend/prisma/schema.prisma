@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+enum Role {
+  ADMIN
+  MANAGER
+  WORKER
+  CLIENT
+  CUSTODIAN
+}
+enum BuildingType {
+  ROOFING
+  HVAC
+  BOTH
+}
+model Client {
+  id String @id @default(uuid())
+  name String
+  address String?
+  contactName String?
+  email String?
+  phone String?
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users User[]
+  buildings Building[]
+}
+model User {
+  id String @id @default(uuid())
+  username String @unique
+  passwordHash String
+  role Role
+  name String
+  clientId String?
+  client Client? @relation(fields: [clientId], references: [id])
+  disabledAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions Session[]
+  @@index([clientId])
+}
+model Session {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+model Building {
+  id String @id @default(uuid())
+  clientId String?
+  client Client? @relation(fields: [clientId], references: [id])
+  name String
+  address String?
+  type BuildingType
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  roofSections RoofSection[]
+  hvacUnits HvacUnit[]
+  @@index([clientId])
+}
+model RoofSection {
+  id String @id @default(uuid())
+  buildingId String
+  building Building @relation(fields: [buildingId], references: [id])
+  label String
+  squareFeet Decimal? @db.Decimal(14,2)
+  membrane String?
+  profile String?
+  deck String?
+  insulation String?
+  coping String?
+  wallType String?
+  installYear Int?
+  lifeExpectancy Int?
+  condition String?
+  warranty Boolean?
+  notes String?
+  archivedAt DateTime?
+  @@unique([buildingId,label])
+}
+model HvacUnit {
+  id String @id @default(uuid())
+  buildingId String
+  building Building @relation(fields: [buildingId], references: [id])
+  name String
+  location String?
+  equipmentType String?
+  furnaceType String?
+  maintenancePlan String?
+  notes String?
+  archivedAt DateTime?
+  @@index([buildingId])
+}
