@@ -1,9 +1,5 @@
 node_modules/
 dist/
-backend/.env
-backend/.env*
-backend/dist/
-backend/node_modules/
 .env
 .env.*
 !.env.example

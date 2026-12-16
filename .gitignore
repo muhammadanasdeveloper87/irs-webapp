@@ -2,6 +2,16 @@ node_modules
 .next
 build
 
+backend/.env
+backend/.env*
+backend/dist/
+backend/node_modules/
+
+node_modules/
+dist/
+.env
+.env.*
+
 # Local system files and migration scratch
 .DS_Store
 work/
