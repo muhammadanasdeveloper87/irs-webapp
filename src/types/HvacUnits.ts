@@ -1,27 +1,35 @@
-// types/HvacUnits.ts
-
-export type MaintenancePlan = "Monthly" | "Quarterly" | "Semiannual" | "Annual";
+export type MaintenancePlan = 'Monthly' | 'Quarterly' | 'Semiannual' | 'Annual';
 
 export interface HvacUnitItem {
   id: string;
+  buildingId: string;
   unitName: string;
   building: string;
   equipmentType: string;
-  furnaceEfficiency: number; // percentage, e.g. 80 -> "80%"
-  maintenancePlan: MaintenancePlan;
+  furnaceType: string | null;
+  furnaceEfficiency: number | null;
+  maintenancePlan: MaintenancePlan | null;
+  location: string | null;
+  notes: string | null;
   isArchived: boolean;
 }
 
-// Form values are strings because they come from inputs/selects
 export interface HvacUnitFormInputs {
-  building: string;
+  buildingId: string;
   unitName: string;
   equipmentType: string;
-  furnaceType: string; // "80" | "90" | "95"
-  maintenancePlan: MaintenancePlan;
+  furnaceType: string;
+  maintenancePlan: MaintenancePlan | '';
+  location: string;
+  notes: string;
 }
 
 export interface HvacUnitFilterInputs {
-  building: string;
+  buildingId: string;
   plan: string;
+}
+
+export interface HvacUnitBuildingOption {
+  label: string;
+  value: string;
 }

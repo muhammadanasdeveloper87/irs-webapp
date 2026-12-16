@@ -1,141 +1,156 @@
-"use client";
+'use client';
 
-import React, { useEffect } from "react";
-import { useForm } from "react-hook-form";
-
-import SelectFields from "../SelectFields";
-import InputFields from "../InputFields";
-import ButtonContainer from "../buttonContainer";
-import ActionButton from "../actionButton";
-
-import { HvacUnitItem, HvacUnitFormInputs } from "@/types/HvacUnits";
+import React, { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import SelectFields from '../SelectFields';
+import InputFields from '../InputFields';
+import ButtonContainer from '../buttonContainer';
+import ActionButton from '../actionButton';
+import {
+  HvacUnitBuildingOption,
+  HvacUnitFormInputs,
+  HvacUnitItem,
+} from '@/types/HvacUnits';
 
 interface HvacUnitsFormProps {
   initialUnit?: HvacUnitItem | null;
+  buildingOptions: HvacUnitBuildingOption[];
   isOpen: boolean;
+  isSubmitting?: boolean;
   onSubmit: (form: HvacUnitFormInputs) => void;
   onCancel: () => void;
 }
 
 const defaultValues: HvacUnitFormInputs = {
-  building: "",
-  unitName: "",
-  equipmentType: "",
-  furnaceType: "",
-  maintenancePlan: "" as HvacUnitFormInputs["maintenancePlan"],
+  buildingId: '',
+  unitName: '',
+  equipmentType: '',
+  furnaceType: '',
+  maintenancePlan: '',
+  location: '',
+  notes: '',
 };
 
 const furnaceTypeOptions = [
-  { label: "80% Efficiency", value: "80" },
-  { label: "90% Efficiency", value: "90" },
-  { label: "95% Efficiency", value: "95" },
+  { label: '80% Efficiency', value: '80' },
+  { label: '90% Efficiency', value: '90' },
+  { label: '95% Efficiency', value: '95' },
 ];
 
 const planOptions = [
-  { label: "Monthly", value: "Monthly" },
-  { label: "Quarterly", value: "Quarterly" },
-  { label: "Semiannual", value: "Semiannual" },
-  { label: "Annual", value: "Annual" },
+  { label: 'Monthly', value: 'Monthly' },
+  { label: 'Quarterly', value: 'Quarterly' },
+  { label: 'Semiannual', value: 'Semiannual' },
+  { label: 'Annual', value: 'Annual' },
 ];
 
 export default function HvacUnitsForm({
   initialUnit,
+  buildingOptions,
   isOpen,
+  isSubmitting = false,
   onSubmit,
   onCancel,
 }: HvacUnitsFormProps) {
-  const create = useForm<HvacUnitFormInputs>({
-    defaultValues,
-  });
+  const form = useForm<HvacUnitFormInputs>({ defaultValues });
 
-  // Populate form when editing or reset when creating
   useEffect(() => {
     if (!isOpen) return;
 
     if (initialUnit) {
-      create.reset({
-        building: initialUnit.building,
+      form.reset({
+        buildingId: initialUnit.buildingId,
         unitName: initialUnit.unitName,
         equipmentType: initialUnit.equipmentType,
-        furnaceType: String(initialUnit.furnaceEfficiency),
-        maintenancePlan: initialUnit.maintenancePlan,
+        furnaceType: initialUnit.furnaceType ?? '',
+        maintenancePlan: initialUnit.maintenancePlan ?? '',
+        location: initialUnit.location ?? '',
+        notes: initialUnit.notes ?? '',
       });
     } else {
-      create.reset(defaultValues);
+      form.reset(defaultValues);
     }
-  }, [isOpen, initialUnit, create.reset]);
+  }, [isOpen, initialUnit, form.reset]);
 
-  const handleSubmit = (form: HvacUnitFormInputs) => {
-    onSubmit(form);
-    create.reset(defaultValues);
+  const handleSubmit = (values: HvacUnitFormInputs) => {
+    onSubmit(values);
   };
 
   return (
     <div>
       <div className="mb-5">
-        <p className="text-sm text-slate-500 font-medium">
-          {initialUnit ? "Update HVAC Unit Details" : "Create a HVAC Unit."}
+        <p className="text-sm font-medium text-slate-500">
+          {initialUnit ? 'Update HVAC unit details.' : 'Add equipment to an HVAC-enabled building.'}
         </p>
       </div>
 
-      <form
-        onSubmit={create.handleSubmit(handleSubmit)}
-        className="space-y-5"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Building */}
-          <InputFields
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <SelectFields
             label="Building"
-            fieldName="building"
-            control={create.control}
-            placeholder="412 Harbor Rd"
-            error={create.formState.errors.building}
-            rules={{
-              required: "Building is required",
-            }}
+            fieldName="buildingId"
+            control={form.control}
+            options={buildingOptions}
+            placeholder="Select HVAC building"
+            error={form.formState.errors.buildingId}
+            rules={{ required: 'Building is required' }}
+            disabled={isSubmitting}
           />
 
-          {/* Unit Name */}
           <InputFields
             label="Unit Name"
             fieldName="unitName"
-            control={create.control}
-            placeholder="RTU-01"
-            error={create.formState.errors.unitName}
-            rules={{
-              required: "Unit name is required",
-            }}
+            control={form.control}
+            placeholder="e.g. RTU-01"
+            error={form.formState.errors.unitName}
+            rules={{ required: 'Unit name is required' }}
+            disabled={isSubmitting}
           />
 
-          {/* Equipment Type */}
           <InputFields
             label="Equipment Type"
             fieldName="equipmentType"
-            control={create.control}
-            placeholder="Write type"
-            error={create.formState.errors.equipmentType}
-            rules={{
-              required: "Equipment type is required",
-            }}
+            control={form.control}
+            placeholder="e.g. Rooftop Unit"
+            error={form.formState.errors.equipmentType}
+            rules={{ required: 'Equipment type is required' }}
+            disabled={isSubmitting}
           />
 
-          {/* Furnace Type */}
           <SelectFields
-            label="Furnace Type"
+            label="Furnace Efficiency"
             fieldName="furnaceType"
-            control={create.control}
-            placeholder="Select Furnace type"
+            control={form.control}
+            placeholder="Select efficiency (optional)"
             options={furnaceTypeOptions}
+            disabled={isSubmitting}
           />
 
-          {/* Maintenance Plan (full width) */}
+          <SelectFields
+            label="Maintenance Plan"
+            fieldName="maintenancePlan"
+            control={form.control}
+            placeholder="Select plan (optional)"
+            options={planOptions}
+            disabled={isSubmitting}
+          />
+
+          <InputFields
+            label="Unit Location"
+            fieldName="location"
+            control={form.control}
+            placeholder="e.g. Roof — north wing"
+            disabled={isSubmitting}
+          />
+
           <div className="sm:col-span-2">
-            <SelectFields
-              label="Maintenance Plan"
-              fieldName="maintenancePlan"
-              control={create.control}
-              placeholder="Select Plan"
-              options={planOptions}
+            <InputFields
+              label="Notes"
+              fieldName="notes"
+              control={form.control}
+              placeholder="Optional equipment notes"
+              disabled={isSubmitting}
+              maxLength={2000}
             />
           </div>
         </div>
@@ -145,11 +160,12 @@ export default function HvacUnitsForm({
             label="Cancel"
             variant="secondary"
             onClick={onCancel}
+            disabled={isSubmitting}
           />
-
           <ActionButton
-            label={initialUnit ? "Save Changes" : "Add"}
+            label={initialUnit ? 'Save Changes' : 'Add HVAC Unit'}
             type="submit"
+            isLoading={isSubmitting}
           />
         </ButtonContainer>
       </form>
