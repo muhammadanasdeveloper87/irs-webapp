@@ -64,19 +64,37 @@ model Client {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  username     String    @unique
-  passwordHash String
-  role         Role
-  name         String
-  clientId     String?
-  client       Client?   @relation(fields: [clientId], references: [id])
-  disabledAt   DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  sessions     Session[]
+  id                 String    @id @default(uuid())
+  username           String    @unique
+  email              String?   @unique
+  passwordHash       String
+  role               Role
+  name               String
+  clientId           String?
+  client             Client?   @relation(fields: [clientId], references: [id])
+  disabledAt         DateTime?
+  skills             String?   @default("Roofing")
+  availabilityStatus String    @default("On duty")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  sessions           Session[]
 
   @@index([clientId])
+}
+
+model TeamInvitation {
+  id          String   @id @default(uuid())
+  name        String
+  email       String
+  role        Role
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
 }
 
 model Session {
@@ -121,17 +139,17 @@ model RoofSection {
   label          String
   squareFeet     Decimal? @db.Decimal(14, 2)
   membrane       String?
-  profile        String?
-  deck           String?
-  insulation     String?
-  coping         String?
-  wallType       String?
-  installYear    Int?
-  lifeExpectancy Int?
-  condition      String?
-  warranty       Boolean?
-  notes          String?
-  archivedAt     DateTime?
+  profile         String?
+  deck            String?
+  insulation      String?
+  coping          String?
+  wallType        String?
+  installYear     Int?
+  lifeExpectancy  Int?
+  condition       String?
+  warranty        Boolean?
+  notes           String?
+  archivedAt      DateTime?
 
   @@unique([buildingId, label])
 }
