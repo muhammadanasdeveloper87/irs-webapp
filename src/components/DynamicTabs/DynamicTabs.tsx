@@ -15,8 +15,13 @@ export interface TabsProps {
   onChange?: (activeTab: number) => void;
 }
 
-const DynamicTabs = ({ steps }: TabsProps) => {
+const DynamicTabs = ({ steps, onChange }: TabsProps) => {
   const [activeTab, setActiveTab] = useState<number>(0);
+
+  const selectTab = (index: number) => {
+    setActiveTab(index);
+    onChange?.(index);
+  };
 
   return (
     <div className="w-full">
@@ -28,7 +33,7 @@ const DynamicTabs = ({ steps }: TabsProps) => {
             <button
               key={index}
               type="button"
-              onClick={() => setActiveTab(index)}
+              onClick={() => selectTab(index)}
               className={cn(
                 "shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-all flex items-center gap-2.5 cursor-pointer",
                 isActive

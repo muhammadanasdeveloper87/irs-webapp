@@ -17,7 +17,8 @@ interface HvacSchedulesFormProps {
   initialSchedule?: HvacScheduleItem | null;
   unitOptions: { label: string; value: string }[];
   isOpen: boolean;
-  onSubmit: (form: HvacScheduleFormInputs) => void;
+  isSubmitting?: boolean;
+  onSubmit: (form: HvacScheduleFormInputs) => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -39,6 +40,7 @@ export default function HvacSchedulesForm({
   initialSchedule,
   unitOptions,
   isOpen,
+  isSubmitting = false,
   onSubmit,
   onCancel,
 }: HvacSchedulesFormProps) {
@@ -46,7 +48,7 @@ export default function HvacSchedulesForm({
     defaultValues,
   });
 
-  // Populate form when editing or reset when creating
+  // Populate form when editing or reset when creating.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -62,15 +64,14 @@ export default function HvacSchedulesForm({
     }
   }, [isOpen, initialSchedule, create.reset]);
 
-  const handleSubmit = (form: HvacScheduleFormInputs) => {
-    onSubmit(form);
-    create.reset(defaultValues);
+  const handleSubmit = async (form: HvacScheduleFormInputs) => {
+    await onSubmit(form);
   };
 
   return (
     <div>
       <div className="mb-5">
-        <p className="text-sm text-slate-500 font-medium">
+        <p className="text-sm font-medium text-slate-500">
           {initialSchedule
             ? "Update recurring schedule details"
             : "Set up a recurring maintenance schedule"}
@@ -81,7 +82,7 @@ export default function HvacSchedulesForm({
         onSubmit={create.handleSubmit(handleSubmit)}
         className="space-y-5"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* HVAC Unit */}
           <SelectFields
             label="HVAC Unit"
@@ -89,6 +90,9 @@ export default function HvacSchedulesForm({
             control={create.control}
             placeholder="Select HVAC Unit"
             options={unitOptions}
+            disabled={isSubmitting}
+            error={create.formState.errors.unitId}
+            rules={{ required: "Select an HVAC unit" }}
           />
 
           {/* Duration (Frequency) */}
@@ -98,6 +102,7 @@ export default function HvacSchedulesForm({
             control={create.control}
             placeholder="Select Duration"
             options={frequencyOptions}
+            disabled={isSubmitting}
           />
 
           {/* Next Visit */}
@@ -108,9 +113,8 @@ export default function HvacSchedulesForm({
             control={create.control}
             placeholder="dd - mm - yy"
             error={create.formState.errors.nextVisit}
-            rules={{
-              required: "Next visit date is required",
-            }}
+            rules={{ required: "Next visit date is required" }}
+            disabled={isSubmitting}
           />
 
           {/* Optional End Date */}
@@ -121,6 +125,7 @@ export default function HvacSchedulesForm({
             control={create.control}
             placeholder="dd - mm - yy"
             error={create.formState.errors.endDate}
+            disabled={isSubmitting}
             rules={{
               validate: (value) =>
                 !value ||
@@ -136,11 +141,13 @@ export default function HvacSchedulesForm({
             label="Cancel"
             variant="secondary"
             onClick={onCancel}
+            disabled={isSubmitting}
           />
 
           <ActionButton
             label={initialSchedule ? "Save Changes" : "Create Schedule"}
             type="submit"
+            isLoading={isSubmitting}
           />
         </ButtonContainer>
       </form>

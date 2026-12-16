@@ -34,6 +34,18 @@ enum ClientPortalStatus {
   NOT_SETUP
 }
 
+enum HvacScheduleFrequency {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  ANNUAL
+}
+
+enum HvacScheduleStatus {
+  ACTIVE
+  STOPPED
+}
+
 model Client {
   id           String             @id @default(uuid())
   name         String
@@ -135,6 +147,23 @@ model HvacUnit {
   maintenancePlan String?
   notes           String?
   archivedAt      DateTime?
+  schedules       HvacSchedule[]
 
   @@index([buildingId])
+}
+
+model HvacSchedule {
+  id        String                @id @default(uuid())
+  unitId    String
+  unit      HvacUnit              @relation(fields: [unitId], references: [id])
+  frequency HvacScheduleFrequency
+  nextVisit DateTime              @db.Date
+  endDate   DateTime?             @db.Date
+  status    HvacScheduleStatus    @default(ACTIVE)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@index([unitId])
+  @@index([status])
+  @@index([nextVisit])
 }
