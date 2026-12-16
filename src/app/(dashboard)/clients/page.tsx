@@ -1,817 +1,225 @@
-"use client";
+'use client';
 
-import React, { useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { HiPlus, HiChevronLeft } from "react-icons/hi2";
-import DynamicTabs from "@/components/DynamicTabs/DynamicTabs";
-import DynamicTable from "@/components/DynamicTable/DynamicTable";
-import FilterBar from "@/components/filterBar/filterBar";
-import Card from "@/components/card/Card";
-import SelectFields from "@/components/SelectFields";
-import ModalButton from "@/components/modalButton/modalButton";
-import ActionButton from "@/components/actionButton";
-import { useJobs } from "@/context/JobsContext";
-import clientsData from "@/data/clients.json";
-import cn from "@/components/cn";
-import { AddClientInputs, ClientItem } from "@/types/ClientsScreens";
-import Clientform from "@/components/form-components/Clientform";
+import React, { useEffect, useState } from 'react';
+import { HiPlus, HiPencilSquare, HiArchiveBox, HiArrowUturnLeft } from 'react-icons/hi2';
+import Clientform from '@/components/form-components/Clientform';
+import { useJobs } from '@/context/JobsContext';
+import {
+  clientsApi,
+  getApiErrorMessage,
+  type ClientFormValues,
+  type ClientRecord,
+  type ClientServiceType,
+} from '@/services/clients.service';
 
-interface FilterFormInputs {
-  services: string;
-  portal: string;
-}
+type StatusTab = 'active' | 'archived';
 
-const PortalBadge = ({ value }: { value: string }) => {
-  let colorClass = "bg-slate-100 text-slate-600 border border-slate-200/60";
-  if (value === "Active") {
-    colorClass = "bg-emerald-50 text-emerald-600 border border-emerald-100";
-  } else if (value === "Invited") {
-    colorClass = "bg-amber-50 text-amber-600 border border-amber-100";
-  } else if (value === "Not set up") {
-    colorClass = "bg-sky-50 text-sky-600 border border-sky-100";
-  }
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
-        colorClass
-      )}
-    >
-      {value}
-    </span>
-  );
+const serviceLabels: Record<ClientServiceType, string> = {
+  ROOFING: 'Roofing',
+  HVAC: 'HVAC',
+  BOTH: 'Roofing + HVAC',
 };
+const portalLabels: Record<string, string> = {
+  ACTIVE: 'Active',
+  INVITED: 'Invited',
+  NOT_SETUP: 'Not set up',
+};
+
+function PortalBadge({ status }: { status: ClientRecord['portalStatus'] }) {
+  const tone = status === 'ACTIVE'
+    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+    : status === 'INVITED'
+      ? 'bg-amber-50 text-amber-700 border-amber-100'
+      : 'bg-sky-50 text-sky-700 border-sky-100';
+  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${tone}`}>{portalLabels[status]}</span>;
+}
 
 export default function ClientsPage() {
   const { showNotification } = useJobs();
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [statusTab, setStatusTab] = useState<StatusTab>('active');
+  const [search, setSearch] = useState('');
+  const [serviceFilter, setServiceFilter] = useState<ClientServiceType | ''>('');
+  const [portalFilter, setPortalFilter] = useState<ClientRecord['portalStatus'] | ''>('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<ClientRecord | null>(null);
+  const [requestError, setRequestError] = useState('');
+  const pageSize = 10;
 
-  // Master list of clients
-  const [clients, setClients] = useState<ClientItem[]>(
-    clientsData.clients as ClientItem[]
-  );
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setRequestError('');
 
-  // Detail view state: null for list view, string (id) for detail view
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+    clientsApi.list({
+      search: search.trim() || undefined,
+      status: statusTab,
+      services: serviceFilter,
+      portalStatus: portalFilter,
+      page,
+      limit: pageSize,
+    })
+      .then((response) => {
+        if (cancelled) return;
+        setClients(response.data);
+        setTotal(response.meta.total);
+        setTotalPages(response.meta.totalPages);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setRequestError(getApiErrorMessage(error));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  // Search, pagination and modal state
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const rowsPerPage = 5;
-  const [addClientOpen, setAddClientOpen] = useState(false);
+    return () => { cancelled = true; };
+  }, [search, serviceFilter, portalFilter, statusTab, page]);
 
-  // Forms
-  const filters = useForm<FilterFormInputs>({
-    defaultValues: { services: "", portal: "" },
-  });
-  const filterValues = useWatch({ control: filters.control });
+  useEffect(() => { setPage(1); }, [search, serviceFilter, portalFilter, statusTab]);
 
-  const addClientForm = useForm<AddClientInputs>({
-    defaultValues: {
-      name: "",
-      contact: "",
-      phone: "",
-      email: "",
-    },
-  });
-
-  // Selected client for detail view
-  const selectedClient = useMemo(() => {
-    if (!selectedClientId) return null;
-    return clients.find((c) => c.id === selectedClientId) || null;
-  }, [clients, selectedClientId]);
-
-  // Detail view form state
-  const [detailOrg, setDetailOrg] = useState("");
-  const [detailContact, setDetailContact] = useState("");
-  const [detailAddress, setDetailAddress] = useState("");
-  const [detailPhone, setDetailPhone] = useState("");
-
-  // Detail view portal state
-  const [portalUsername, setPortalUsername] = useState("");
-  const [portalPassword, setPortalPassword] = useState("");
-  const [portalAddress, setPortalAddress] = useState("");
-  const [portalPhone, setPortalPhone] = useState("");
-  const [portalClientInfo, setPortalClientInfo] = useState("Always On");
-  const [portalBuildings, setPortalBuildings] = useState("Always On");
-  const [roofingToggle, setRoofingToggle] = useState(true);
-  const [hvacToggle, setHvacToggle] = useState(false);
-
-  // Custodian login state
-  const [custodianUsername, setCustodianUsername] = useState("");
-  const [custodianPassword, setCustodianPassword] = useState("");
-
-  const handleOpenDetail = (client: ClientItem) => {
-    setSelectedClientId(client.id);
-    setDetailOrg(client.portalLogin?.username || client.name);
-    setDetailContact(client.contact);
-    setDetailAddress(client.address);
-    setDetailPhone(client.phone);
-
-    setPortalUsername(client.portalLogin?.username || client.name);
-    setPortalPassword(client.portalLogin?.password || client.contact);
-    setPortalAddress(client.portalLogin?.address || client.address);
-    setPortalPhone(client.portalLogin?.phone || client.phone);
-    setPortalClientInfo(client.portalLogin?.clientInfo || "Always On");
-    setPortalBuildings(client.portalLogin?.buildings || "Always On");
-    setRoofingToggle(client.portalLogin?.roofing ?? true);
-    setHvacToggle(client.portalLogin?.hvac ?? false);
-
-    setCustodianUsername(client.custodianLogin?.username || client.name);
-    setCustodianPassword(client.custodianLogin?.password || client.contact);
-  };
-
-  // Filter dropdown options
-  const serviceOptions = useMemo(() => {
-    return clientsData.serviceFilters.map((s) => ({ label: s, value: s }));
-  }, []);
-
-  const portalOptions = useMemo(() => {
-    return clientsData.portalFilters.map((p) => ({ label: p, value: p }));
-  }, []);
-
-  // Filtered clients list
-  const baseFiltered = useMemo(() => {
-    return clients.filter((c) => {
-      const matchesService =
-        !filterValues.services ||
-        c.services.toLowerCase().includes(filterValues.services.toLowerCase());
-      const matchesPortal =
-        !filterValues.portal || c.portal === filterValues.portal;
-      const matchesQuery =
-        !query ||
-        `${c.name} ${c.contact} ${c.address}`
-          .toLowerCase()
-          .includes(query.toLowerCase());
-
-      return matchesService && matchesPortal && matchesQuery;
-    });
-  }, [clients, filterValues.services, filterValues.portal, query]);
-
-  // Handle Add Client submit
-  const handleAddClientSubmit = (form: AddClientInputs) => {
-    const newId = form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const newClient: ClientItem = {
-      id: newId || `client-${Date.now()}`,
-      name: form.name,
-      address: "400 Harbor Rd, Chicago",
-      contact: form.contact,
-      phone: form.phone || "(312) 555-0148",
-      email: form.email,
-      buildings: 1,
-      openJobs: 0,
-      services: "Roofing",
-      portal: "Active",
-      status: "Active",
-      portalLogin: {
-        username: form.name,
-        password: form.contact,
-        address: "400 Harbor Rd, Chicago",
-        phone: form.phone || "(312) 555-0148",
-        clientInfo: "Always On",
-        buildings: "Always On",
-        roofing: true,
-        hvac: false,
-      },
-      custodianLogin: {
-        username: form.name,
-        password: form.contact,
-      },
-      linkedBuildings: [
-        {
-          name: `${form.name} Building`,
-          sqFt: "3,100",
-          type: "Roofing",
-          openJobs: 0,
-        },
-      ],
-    };
-
-    setClients((prev) => [newClient, ...prev]);
-    setAddClientOpen(false);
-    addClientForm.reset();
-    showNotification({
-      status: "success",
-      title: "Client added",
-      message: `${newClient.name} has been added.`,
-    });
-  };
-
-  // Handle Save in Detail View
-  const handleSaveDetail = () => {
-    if (!selectedClient) return;
-    setClients((prev) =>
-      prev.map((c) =>
-        c.id === selectedClient.id
-          ? {
-              ...c,
-              contact: detailContact || c.contact,
-              address: detailAddress || c.address,
-              phone: detailPhone || c.phone,
-            }
-          : c
-      )
-    );
-    showNotification({
-      status: "success",
-      title: "Client saved",
-      message: `${selectedClient.name} profile has been updated.`,
-    });
-  };
-
-  // Handle Archive toggle
-  const handleToggleArchive = (client: ClientItem) => {
-    const nextStatus = client.status === "Active" ? "Archived" : "Active";
-    setClients((prev) =>
-      prev.map((c) => (c.id === client.id ? { ...c, status: nextStatus } : c))
-    );
-    showNotification({
-      status: "info",
-      title:
-        nextStatus === "Archived" ? "Client archived" : "Client restored",
-      message: `${client.name} is now ${nextStatus.toLowerCase()}.`,
-    });
-    if (selectedClientId === client.id) {
-      setSelectedClientId(null);
+  const reload = async () => {
+    try {
+      const response = await clientsApi.list({
+        search: search.trim() || undefined,
+        status: statusTab,
+        services: serviceFilter,
+        portalStatus: portalFilter,
+        page,
+        limit: pageSize,
+      });
+      setClients(response.data);
+      setTotal(response.meta.total);
+      setTotalPages(response.meta.totalPages);
+      setRequestError('');
+    } catch (error) {
+      setRequestError(getApiErrorMessage(error));
     }
   };
 
-  // ----------------------------------------------------
-  // SCREEN 2: CLIENT DETAILS VIEW (Harbor Group)
-  // ----------------------------------------------------
-  if (selectedClient) {
-    const linkedBuildingsList = selectedClient.linkedBuildings || [
-      {
-        name: "Harbor Bistro Punch Merchant",
-        sqFt: "3,100",
-        type: "Roofing",
-        openJobs: 0,
-      },
-      {
-        name: "Harbor Annex",
-        sqFt: "2,900",
-        type: "Roofing",
-        openJobs: 1,
-      },
-      {
-        name: "Harbor",
-        sqFt: "2,400",
-        type: "Roofing",
-        openJobs: 1,
-      },
-    ];
+  const openCreate = () => { setSelectedClient(null); setModalOpen(true); };
+  const openEdit = (client: ClientRecord) => { setSelectedClient(client); setModalOpen(true); };
+  const closeModal = () => { if (!saving) setModalOpen(false); };
 
-    return (
-      <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Navigation back and header */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setSelectedClientId(null)}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0ea5e9] hover:text-[#0284c7] transition-colors cursor-pointer group mb-2"
-          >
-            <HiChevronLeft className="size-4 stroke-[2.5] group-hover:-translate-x-0.5 transition-transform" />
-            <span>Back to Client</span>
-          </button>
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-                {selectedClient.name}
-              </h1>
-              <p className="mt-1 text-sm text-slate-500 font-medium">
-                Save the profile first; link buildings and set up logins when ready.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <ActionButton
-                label={
-                  selectedClient.status === "Active"
-                    ? "Archive building"
-                    : "Unarchive client"
-                }
-                variant="danger"
-                className="rounded-full shadow-sm"
-                onClick={() => handleToggleArchive(selectedClient)}
-              />
-              <ActionButton
-                label="Save"
-                variant="primary"
-                className="rounded-full shadow-sm px-6"
-                onClick={handleSaveDetail}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Two-column layout matching Screenshot 2 */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Client profile + Linked buildings */}
-          <div className="lg:col-span-6 space-y-6">
-            {/* Card 1: Client profile */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Client profile
-              </h2>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Organization
-                    </label>
-                    <input
-                      type="text"
-                      value={detailOrg}
-                      onChange={(e) => setDetailOrg(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Primary contact
-                    </label>
-                    <input
-                      type="text"
-                      value={detailContact}
-                      onChange={(e) => setDetailContact(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Address
-                    </label>
-                    <input
-                      type="text"
-                      value={detailAddress}
-                      onChange={(e) => setDetailAddress(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Phone
-                    </label>
-                    <input
-                      type="text"
-                      value={detailPhone}
-                      onChange={(e) => setDetailPhone(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Card 2: Linked buildings */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-bold text-slate-900">
-                  Linked buildings
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    showNotification({
-                      status: "info",
-                      title: "Add Section",
-                      message: "Add section dialog triggered.",
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-[#0ea5e9] hover:bg-sky-100 px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <HiPlus className="size-3.5 stroke-[2.5]" />
-                  <span>Add section</span>
-                </button>
-              </div>
-
-              {/* Linked buildings table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        Building
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        SQ FT
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        Type
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        OPEN JOBS
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {linkedBuildingsList.map((item, idx) => (
-                      <tr
-                        key={idx}
-                        className="hover:bg-slate-50/70 transition-colors"
-                      >
-                        <td className="py-3.5 px-4 text-sm font-bold text-slate-900 whitespace-nowrap">
-                          {item.name}
-                        </td>
-                        <td className="py-3.5 px-4 text-sm font-medium text-slate-700 whitespace-nowrap">
-                          {item.sqFt}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold bg-sky-50 text-sky-600 border border-sky-100">
-                            {item.type}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-sm font-medium text-slate-700 whitespace-nowrap">
-                          {item.openJobs}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </div>
-
-          {/* Right Column: Client portal login + Custodian login */}
-          <div className="lg:col-span-6 space-y-6">
-            {/* Card 1: Client portal login */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-bold text-slate-900">
-                  Client portal login
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    showNotification({
-                      status: "info",
-                      title: "Add Section",
-                      message: "Add section dialog triggered.",
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-[#0ea5e9] hover:bg-sky-100 px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <HiPlus className="size-3.5 stroke-[2.5]" />
-                  <span>Add section</span>
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Username
-                    </label>
-                    <input
-                      type="text"
-                      value={portalUsername}
-                      onChange={(e) => setPortalUsername(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Password
-                    </label>
-                    <input
-                      type="text"
-                      value={portalPassword}
-                      onChange={(e) => setPortalPassword(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Address
-                    </label>
-                    <input
-                      type="text"
-                      value={portalAddress}
-                      onChange={(e) => setPortalAddress(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Phone
-                    </label>
-                    <input
-                      type="text"
-                      value={portalPhone}
-                      onChange={(e) => setPortalPhone(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Dropdowns for Client Info & Buildings */}
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-slate-700">
-                      Client Info
-                    </span>
-                    <select
-                      value={portalClientInfo}
-                      onChange={(e) => setPortalClientInfo(e.target.value)}
-                      className="rounded-xl bg-[#f4f7fb] border-0 text-xs font-semibold text-slate-700 px-3 py-1.5 focus:ring-1 focus:ring-[#0ea5e9] cursor-pointer"
-                    >
-                      <option value="Always On">Always On ▾</option>
-                      <option value="Restricted">Restricted ▾</option>
-                      <option value="Off">Off ▾</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-slate-700">
-                      Buildings
-                    </span>
-                    <select
-                      value={portalBuildings}
-                      onChange={(e) => setPortalBuildings(e.target.value)}
-                      className="rounded-xl bg-[#f4f7fb] border-0 text-xs font-semibold text-slate-700 px-3 py-1.5 focus:ring-1 focus:ring-[#0ea5e9] cursor-pointer"
-                    >
-                      <option value="Always On">Always On ▾</option>
-                      <option value="Restricted">Restricted ▾</option>
-                      <option value="Off">Off ▾</option>
-                    </select>
-                  </div>
-
-                  {/* Toggle: Roofing */}
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-sm font-medium text-slate-700">
-                      Roofing
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setRoofingToggle(!roofingToggle)}
-                      className={cn(
-                        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                        roofingToggle ? "bg-[#0ea5e9]" : "bg-slate-200"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
-                          roofingToggle ? "translate-x-5" : "translate-x-0"
-                        )}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Toggle: HVAC */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-slate-700">
-                      HVAC
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setHvacToggle(!hvacToggle)}
-                      className={cn(
-                        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                        hvacToggle ? "bg-[#0ea5e9]" : "bg-slate-200"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
-                          hvacToggle ? "translate-x-5" : "translate-x-0"
-                        )}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      showNotification({
-                        status: "info",
-                        title: "Reset Login",
-                        message: "Reset login instructions sent to client.",
-                      });
-                    }}
-                    className="w-full rounded-2xl border border-slate-300 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                  >
-                    Reset login
-                  </button>
-                </div>
-              </div>
-            </Card>
-
-            {/* Card 2: Custodian login (optional) */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-bold text-slate-900">
-                  Custodian login <span className="text-xs font-normal text-slate-400">(optional)</span>
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    showNotification({
-                      status: "info",
-                      title: "Add Section",
-                      message: "Add section dialog triggered.",
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-[#0ea5e9] hover:bg-sky-100 px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <HiPlus className="size-3.5 stroke-[2.5]" />
-                  <span>Add section</span>
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Username
-                    </label>
-                    <input
-                      type="text"
-                      value={custodianUsername}
-                      onChange={(e) => setCustodianUsername(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Password
-                    </label>
-                    <input
-                      type="text"
-                      value={custodianPassword}
-                      onChange={(e) => setCustodianPassword(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50/90 p-4 border border-slate-100">
-                  <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                    Separate from the client login. Both are disabled if the client is archived.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ----------------------------------------------------
-  // SCREEN 1: CLIENTS LIST VIEW
-  // ----------------------------------------------------
-  const ActionButtons = ({ id }: { id: ClientItem }) => {
-    return (
-      <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => handleOpenDetail(id)}
-          className="text-sm font-semibold text-[#0ea5e9] hover:text-[#0284c7] hover:underline cursor-pointer"
-        >
-          Open
-        </button>
-        <button
-          type="button"
-          onClick={() => handleToggleArchive(id)}
-          className="text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
-        >
-          {id.status === "Active" ? "Archive" : "Unarchive"}
-        </button>
-      </div>
-    );
+  const handleSave = async (values: ClientFormValues) => {
+    setSaving(true);
+    try {
+      if (selectedClient) {
+        await clientsApi.update(selectedClient.id, values);
+        showNotification({ status: 'success', title: 'Client updated', message: `${values.name} has been updated.` });
+      } else {
+        await clientsApi.create(values);
+        showNotification({ status: 'success', title: 'Client created', message: `${values.name} has been added.` });
+      }
+      setModalOpen(false);
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Save failed', message: getApiErrorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // Plain function returning FilterBar + DynamicTable for one tab
-  const renderTabContent = (rows: ClientItem[]) => {
-    const tableData = rows.map((c) => ({
-      ...c,
-      clientDisplay: (
-        <div>
-          <div className="font-bold text-slate-900 leading-snug">{c.name}</div>
-          <div className="text-xs text-slate-400 font-normal mt-0.5">
-            {c.address}
-          </div>
-        </div>
-      ),
-      buildingsCount: c.buildings,
-      portalDisplay: <PortalBadge value={c.portal} />,
-    }));
-
-    return (
-      <div className="space-y-6">
-        <Card padding="p-0" className="border-0 shadow-none bg-transparent">
-          <FilterBar
-            placeholder="Search clients or contacts"
-            value={query}
-            handleChange={(v) => {
-              setQuery(v);
-              setPage(0);
-            }}
-          >
-            <SelectFields
-              label="Services"
-              fieldName="services"
-              control={filters.control}
-              variant="filter"
-              placeholder="Services"
-              options={serviceOptions}
-            />
-
-            <SelectFields
-              label="Portal"
-              fieldName="portal"
-              control={filters.control}
-              variant="filter"
-              placeholder="Portal"
-              options={portalOptions}
-            />
-          </FilterBar>
-        </Card>
-
-        <div className="mt-5 w-full min-w-0 overflow-hidden">
-          <DynamicTable
-            tableHeader={[ "CLIENT", "CONTACT", "BUILDINGS", "OPEN JOBS", "SERVICES", "PORTAL" ]}
-            verifyParam={[ "clientDisplay", "contact", "buildingsCount", "openJobs", "services", "portalDisplay" ]}
-            data={tableData.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)}
-            Action={ActionButtons}
-            actionText=""
-            count={rows.length}
-            page={page}
-            rowsPerPage={rowsPerPage}
-            onPageChange={setPage}
-            fetchList={() => rows}
-            itemLabel="clients"
-          />
-        </div>
-      </div>
-    );
+  const handleArchive = async (client: ClientRecord) => {
+    if (!window.confirm(`Archive ${client.name}? Its profile and linked building history will be kept.`)) return;
+    try {
+      await clientsApi.archive(client.id);
+      showNotification({ status: 'success', title: 'Client archived', message: `${client.name} has been archived.` });
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Archive failed', message: getApiErrorMessage(error) });
+    }
   };
 
-  const activeRows = baseFiltered.filter((c) => c.status === "Active");
-  const archivedRows = baseFiltered.filter((c) => c.status === "Archived");
-
-  const tabsConfig = [
-    {
-      title: "Active",
-      count: clients.filter((c) => c.status === "Active").length,
-      component: renderTabContent(activeRows),
-    },
-    {
-      title: "Archived",
-      count: clients.filter((c) => c.status === "Archived").length,
-      component: renderTabContent(archivedRows),
-    },
-  ];
+  const handleRestore = async (client: ClientRecord) => {
+    try {
+      await clientsApi.restore(client.id);
+      showNotification({ status: 'success', title: 'Client restored', message: `${client.name} is active again.` });
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Restore failed', message: getApiErrorMessage(error) });
+    }
+  };
 
   return (
-    <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Top Header */}
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Clients
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 font-medium">
-            Archived clients are hidden by default.
-          </p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Clients</h1>
+          <p className="mt-1 text-sm font-medium text-slate-500">Manage client organizations, service coverage and portal status.</p>
         </div>
+        <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-full bg-sky-500 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-sky-600">
+          <HiPlus className="size-4" /> Add client
+        </button>
+      </div>
 
-        {/* SCREEN 3: Add client Modal */}
-        <div className="flex items-center gap-3">
-          <ModalButton
-            open={addClientOpen}
-            setOpen={setAddClientOpen}
-            title="Add client"
-            trigger={
-              <ActionButton
-                icon={<HiPlus className="size-4 stroke-[2.5]" />}
-                label="Add client"
-                className="shadow-md"
-              />
-            }
-          >
-            <Clientform setClients={setClients} setAddClientOpen={setAddClientOpen} showNotification={showNotification} />
-          </ModalButton>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setStatusTab('active')} className={`rounded-full px-4 py-2 text-sm font-semibold ${statusTab === 'active' ? 'bg-sky-500 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>
+          Active clients{statusTab === 'active' ? ` (${total})` : ''}
+        </button>
+        <button type="button" onClick={() => setStatusTab('archived')} className={`rounded-full px-4 py-2 text-sm font-semibold ${statusTab === 'archived' ? 'bg-sky-500 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>
+          Archived clients{statusTab === 'archived' ? ` (${total})` : ''}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm lg:flex-row">
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search organization, contact, email or phone" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-400 focus:bg-white" />
+        <select value={serviceFilter} onChange={(event) => setServiceFilter(event.target.value as ClientServiceType | '')} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" aria-label="Filter by services">
+          <option value="">All services</option><option value="ROOFING">Roofing</option><option value="HVAC">HVAC</option><option value="BOTH">Roofing + HVAC</option>
+        </select>
+        <select value={portalFilter} onChange={(event) => setPortalFilter(event.target.value as ClientRecord['portalStatus'] | '')} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" aria-label="Filter by portal status">
+          <option value="">All portal statuses</option><option value="ACTIVE">Active</option><option value="INVITED">Invited</option><option value="NOT_SETUP">Not set up</option>
+        </select>
+      </div>
+
+      {requestError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{requestError}<button type="button" onClick={() => void reload()} className="ml-3 font-semibold underline">Retry</button></div>}
+
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead className="bg-slate-50"><tr className="border-b border-slate-100">
+              {['CLIENT', 'PRIMARY CONTACT', 'BUILDINGS', 'SERVICES', 'PORTAL', 'ACTIONS'].map((heading) => <th key={heading} className="whitespace-nowrap px-5 py-4 text-[11px] font-bold tracking-wider text-slate-400">{heading}</th>)}
+            </tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? <tr><td colSpan={6} className="px-5 py-14 text-center text-sm text-slate-500">Loading clients…</td></tr>
+                : clients.length === 0 ? <tr><td colSpan={6} className="px-5 py-14 text-center text-sm text-slate-500">No {statusTab} clients found.</td></tr>
+                : clients.map((client) => <tr key={client.id} className="transition hover:bg-slate-50/70">
+                  <td className="px-5 py-4"><div className="font-bold text-slate-900">{client.name}</div><div className="mt-1 text-xs text-slate-400">{client.address || 'No address added'}</div></td>
+                  <td className="px-5 py-4"><div className="text-sm font-medium text-slate-700">{client.contactName || '—'}</div><div className="mt-1 text-xs text-slate-400">{client.email || client.phone || '—'}</div></td>
+                  <td className="px-5 py-4 text-sm font-medium text-slate-700">{client.buildingCount}</td>
+                  <td className="px-5 py-4 text-sm text-slate-700">{serviceLabels[client.services]}</td>
+                  <td className="px-5 py-4"><PortalBadge status={client.portalStatus} /></td>
+                  <td className="px-5 py-4"><div className="flex items-center gap-3">
+                    <button type="button" onClick={() => openEdit(client)} className="inline-flex items-center gap-1 text-sm font-semibold text-sky-600 hover:text-sky-700"><HiPencilSquare className="size-4" /> Edit</button>
+                    {statusTab === 'active'
+                      ? <button type="button" onClick={() => void handleArchive(client)} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-rose-600"><HiArchiveBox className="size-4" /> Archive</button>
+                      : <button type="button" onClick={() => void handleRestore(client)} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"><HiArrowUturnLeft className="size-4" /> Restore</button>}
+                  </div></td>
+                </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500">{total === 0 ? 'No clients' : `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total} clients`}</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40">Previous</button>
+            <span className="min-w-16 text-center text-xs font-semibold text-slate-500">{totalPages === 0 ? '0 / 0' : `${page} / ${totalPages}`}</span>
+            <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40">Next</button>
+          </div>
         </div>
       </div>
 
-      {/* DynamicTabs component used exactly like in jobs/page.tsx */}
-      <DynamicTabs steps={tabsConfig} onChange={() => setPage(0)} />
+      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setModalOpen(false); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="client-form-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+          <div className="mb-6"><h2 id="client-form-title" className="text-xl font-bold text-slate-900">{selectedClient ? 'Edit client' : 'Add client'}</h2><p className="mt-1 text-sm text-slate-500">{selectedClient ? 'Update the organization profile.' : 'Create a new client organization.'}</p></div>
+          <Clientform key={selectedClient?.id ?? 'new-client'} initialClient={selectedClient} onSubmit={handleSave} onCancel={() => { if (!saving) setModalOpen(false); }} isSubmitting={saving} />
+        </div>
+      </div>}
     </div>
   );
 }
