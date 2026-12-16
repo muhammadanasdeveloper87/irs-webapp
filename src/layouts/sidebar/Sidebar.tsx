@@ -16,8 +16,8 @@ import { administrationNavData, navData } from "./sidemenuNav";
 import { Avatar } from "@/components/Avatar";
 import { LuHouse } from "react-icons/lu";
 import store from "@/store";
-import { logoutUser } from "@/store/reducers/auth-slice";
-import { AUTH_SESSION_KEY, type AuthUser } from "@/utils/authSession";
+import { type AuthUser } from "@/utils/authSession";
+import { signOut } from "@/utils/signOut";
 
 interface SidebarProps {
   closeMobileMenu?: () => void;
@@ -36,9 +36,7 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
   const userRole = user?.role || "Admin";
 
   const handleLogout = () => {
-    sessionStorage.removeItem(AUTH_SESSION_KEY);
-    dispatch(logoutUser());
-    router.replace("/login");
+    void signOut(dispatch, router);
   };
 
   return (
@@ -198,7 +196,7 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
               </div>
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={(event) => { event.preventDefault(); event.stopPropagation(); handleLogout(); }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
               >
                 <HiArrowRightOnRectangle className="w-4 h-4" />

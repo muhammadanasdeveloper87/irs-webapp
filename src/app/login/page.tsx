@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
@@ -18,7 +18,6 @@ import { login } from "@/store/actions/auth";
 import {
   AUTH_SESSION_KEY,
   getRoleHomePath,
-  parseSessionUser,
 } from "@/utils/authSession";
 
 interface LoginFormInputs {
@@ -39,15 +38,15 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm<LoginFormInputs>({
     defaultValues: {
-      UserName: "adminUser",
-      Password: "password123",
+      UserName: "",
+      Password: "",
     },
   });
 
-  useEffect(() => {
-    const user = parseSessionUser(sessionStorage.getItem(AUTH_SESSION_KEY));
-    if (user) router.replace(getRoleHomePath(user.role));
-  }, [router]);
+  // Do not auto-restore a session on the login page. A successful explicit
+  // login is required after logout; this prevents stale refresh cookies from
+  // redirecting a user back to the dashboard.
+
 
   const onSubmit = async (formData: LoginFormInputs) => {
     setIsLoading(true);
@@ -144,10 +143,7 @@ export default function LoginPage() {
           )}
         </form>
 
-        <p className="mt-6 border-t border-slate-800 pt-5 text-center text-xs text-slate-500">
-          Demo accounts (password: <strong className="text-slate-400">password123</strong>):{" "}
-          adminUser, clientUser, custodianUser
-        </p>
+
       </section>
 
       <p className="mt-8 text-center text-xs text-slate-600">

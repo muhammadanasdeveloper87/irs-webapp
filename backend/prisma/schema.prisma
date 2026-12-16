@@ -46,14 +46,25 @@ model User {
   @@index([clientId])
 }
 model Session {
-  id String @id @default(uuid())
-  tokenHash String @unique
-  userId String
-  user User @relation(fields: [userId], references: [id])
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime @default(now())
+  id                String    @id @default(uuid())
+  tokenHash         String    @unique
+  userId            String
+
+  user              User      @relation(fields: [userId], references: [id])
+
+  expiresAt         DateTime
+  revokedAt         DateTime?
+
+  previousTokenHash String?
+  ipAddress         String?
+  userAgent         String?
+  lastUsedAt        DateTime?
+
+  createdAt         DateTime  @default(now())
+
   @@index([userId])
+  @@index([expiresAt])
+  @@index([previousTokenHash])
 }
 model Building {
   id String @id @default(uuid())

@@ -1,19 +1,18 @@
-"use client";
+'use client';
 
-import React, { useEffect, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
-import { useDispatch } from "react-redux";
-import store from "@/store";
-import { logoutUser, saveUserData } from "@/store/reducers/auth-slice";
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useDispatch } from 'react-redux';
+import store from '@/store';
+import { logoutUser, saveUserData } from '@/store/reducers/auth-slice';
 import {
   AUTH_SESSION_KEY,
   getRoleHomePath,
-  parseSessionUser,
+  isExplicitLogoutPending,
+  type AuthUser,
   type UserRole,
-} from "@/utils/authSession";
-
-const subscribeToSession = () => () => {};
-const getServerSession = () => false;
+} from '@/utils/authSession';
+import { authApi, mapApiRole } from '@/services/auth.service';
 
 export default function SessionGuard({
   role,
@@ -24,30 +23,63 @@ export default function SessionGuard({
 }) {
   const dispatch = useDispatch<typeof store.dispatch>();
   const router = useRouter();
-  const authorized = useSyncExternalStore(
-    subscribeToSession,
-    () =>
-      parseSessionUser(sessionStorage.getItem(AUTH_SESSION_KEY))?.role === role,
-    getServerSession,
-  );
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    const user = parseSessionUser(sessionStorage.getItem(AUTH_SESSION_KEY));
+    let active = true;
 
-    if (!user) {
-      sessionStorage.removeItem(AUTH_SESSION_KEY);
-      dispatch(logoutUser());
-      router.replace("/login");
-      return;
-    }
+    const verifySession = async () => {
+      // Explicit logout wins over any stale cookie or in-flight page request.
+      if (isExplicitLogoutPending()) {
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+        dispatch(logoutUser());
+        router.replace('/login');
+        if (active) setChecking(false);
+        return;
+      }
 
-    dispatch(saveUserData({ user }));
+      try {
+        const response = await authApi.me();
+        const user: AuthUser = {
+          id: response.user.id,
+          username: response.user.username,
+          name: response.user.name,
+          role: mapApiRole(response.user.role),
+          clientId: response.user.clientId,
+        };
 
-    if (user.role !== role) {
-      router.replace(getRoleHomePath(user.role));
-    }
+        if (!active || isExplicitLogoutPending()) return;
+        if (user.role !== role) {
+          sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ user }));
+          dispatch(saveUserData({ user }));
+          router.replace(getRoleHomePath(user.role));
+          return;
+        }
+
+        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ user }));
+        dispatch(saveUserData({ user }));
+        setAuthorized(true);
+      } catch {
+        if (!active) return;
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+        dispatch(logoutUser());
+        router.replace('/login');
+      } finally {
+        if (active) setChecking(false);
+      }
+    };
+
+    void verifySession();
+    return () => { active = false; };
   }, [dispatch, role, router]);
 
-  if (!authorized) return null;
+  if (checking || !authorized) {
+    return (
+      <div className="flex min-h-[45vh] items-center justify-center text-sm text-slate-500" role="status">
+        Checking your IRS session…
+      </div>
+    );
+  }
   return <>{children}</>;
 }
