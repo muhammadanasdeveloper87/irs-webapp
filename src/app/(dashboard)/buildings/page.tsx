@@ -1,581 +1,314 @@
-"use client";
+'use client';
 
-import React, { useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { HiPlus, HiChevronLeft } from "react-icons/hi2";
-import { LuImage } from "react-icons/lu";
-import DynamicTabs from "@/components/DynamicTabs/DynamicTabs";
-import DynamicTable from "@/components/DynamicTable/DynamicTable";
-import FilterBar from "@/components/filterBar/filterBar";
-import Card from "@/components/card/Card";
-import SelectFields from "@/components/SelectFields";
-import ModalButton from "@/components/modalButton/modalButton";
-import ActionButton from "@/components/actionButton";
-import Badge from "@/components/Badge";
-import { useJobs } from "@/context/JobsContext";
-import buildingsData from "@/data/buildings.json";
-import cn from "@/components/cn";
-import { AddBuildingInputs, BuildingItem } from "@/types/BuildingsScreens";
-import BuildingForm from "@/components/form-components/BuildingForm";
+import { useEffect, useState } from 'react';
+import { HiArrowLeft, HiArrowUturnLeft, HiArchiveBox, HiPencilSquare, HiPlus } from 'react-icons/hi2';
+import BuildingForm from '@/components/form-components/BuildingForm';
+import { authApi, type ApiRole } from '@/services/auth.service';
+import { clientsApi, type ClientRecord } from '@/services/clients.service';
+import {
+  buildingsApi,
+  getApiErrorMessage,
+  type BuildingFormValues,
+  type BuildingRecord,
+  type BuildingType,
+} from '@/services/buildings.service';
+import { useJobs } from '@/context/JobsContext';
 
-interface FilterFormInputs {
-  client: string;
-  warranty: string;
+type StatusTab = 'active' | 'archived';
+
+const buildingTypeLabels: Record<BuildingType, string> = {
+  ROOFING: 'Roofing',
+  HVAC: 'HVAC',
+  BOTH: 'Roofing + HVAC',
+};
+
+const warrantyLabels = {
+  ALL: 'All roof sections covered',
+  SOME: 'Partial coverage',
+  NONE: 'No coverage recorded',
+} as const;
+
+function BuildingTypeBadge({ type }: { type: BuildingType }) {
+  return <span className="inline-flex whitespace-nowrap rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700">{buildingTypeLabels[type]}</span>;
 }
 
-const WarrantyBadge = ({ value }: { value: string }) => {
-  let colorClass = "bg-slate-100 text-slate-500 border border-slate-200/60";
-  if (value?.toLowerCase().includes("active")) {
-    colorClass = "bg-emerald-50 text-emerald-600 border border-emerald-100";
-  } else if (value?.toLowerCase().includes("expiring")) {
-    colorClass = "bg-amber-50 text-amber-600 border border-amber-100";
-  }
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
-        colorClass
-      )}
-    >
-      {value}
-    </span>
-  );
-};
+function formatArea(value: number): string {
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)} sq ft`;
+}
 
 export default function BuildingsPage() {
   const { showNotification } = useJobs();
+  const [buildings, setBuildings] = useState<BuildingRecord[]>([]);
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [userRole, setUserRole] = useState<ApiRole | null>(null);
+  const [statusTab, setStatusTab] = useState<StatusTab>('active');
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<BuildingType | ''>('');
+  const [clientFilter, setClientFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedBuilding, setSelectedBuilding] = useState<BuildingRecord | null>(null);
+  const [detailBuilding, setDetailBuilding] = useState<BuildingRecord | null>(null);
+  const [requestError, setRequestError] = useState('');
+  const [clientLoadError, setClientLoadError] = useState('');
+  const pageSize = 10;
+  const isAdmin = userRole === 'ADMIN';
 
-  // Master list of buildings
-  const [buildings, setBuildings] = useState<BuildingItem[]>(
-    buildingsData.buildings as BuildingItem[]
-  );
-
-  // Detail view state: null for list view, or selected building id
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(
-    null
-  );
-
-  // Search, pagination and modal state
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [addBuildingOpen, setAddBuildingOpen] = useState(false);
-
-  // Forms
-  const filters = useForm<FilterFormInputs>({
-    defaultValues: { client: "", warranty: "" },
-  });
-  const filterValues = useWatch({ control: filters.control });
-
-  const addBuildingForm = useForm<AddBuildingInputs>({
-    defaultValues: {
-      name: "",
-      address: "",
-      client: "",
-    },
-  });
-
-  // Selected building object for detail view
-  const selectedBuilding = useMemo(() => {
-    if (!selectedBuildingId) return null;
-    return buildings.find((b) => b.id === selectedBuildingId) || null;
-  }, [buildings, selectedBuildingId]);
-
-  // Editable fields in detail view
-  const [detailName, setDetailName] = useState("");
-  const [detailAddress, setDetailAddress] = useState("");
-  const [detailClient, setDetailClient] = useState("");
-
-  const handleOpenDetail = (building: BuildingItem) => {
-    setSelectedBuildingId(building.id);
-    setDetailName(building.name);
-    setDetailAddress(building.address);
-    setDetailClient(building.client);
-  };
-
-  // Dropdown options
-  const clientOptions = useMemo(() => {
-    return buildingsData.clients.map((c) => ({ label: c, value: c }));
+  useEffect(() => {
+    let cancelled = false;
+    authApi.me()
+      .then(({ user }) => { if (!cancelled) setUserRole(user.role); })
+      .catch(() => { if (!cancelled) setUserRole(null); });
+    return () => { cancelled = true; };
   }, []);
 
-  const warrantyOptions = useMemo(() => {
-    return [
-      { label: "Active", value: "Active" },
-      { label: "Expiring", value: "Expiring" },
-      { label: "None", value: "None" },
-    ];
-  }, []);
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    clientsApi.list({ status: 'active', page: 1, limit: 100 })
+      .then((response) => { if (!cancelled) setClients(response.data); })
+      .catch((error: unknown) => { if (!cancelled) setClientLoadError(getApiErrorMessage(error)); });
+    return () => { cancelled = true; };
+  }, [isAdmin]);
 
-  // Filtered buildings
-  const baseFiltered = useMemo(() => {
-    return buildings.filter((b) => {
-      const matchesClient =
-        !filterValues.client || b.client === filterValues.client;
-      const matchesWarranty =
-        !filterValues.warranty ||
-        b.warranty.toLowerCase().includes(filterValues.warranty.toLowerCase());
-      const matchesQuery =
-        !query ||
-        `${b.name} ${b.address} ${b.client}`
-          .toLowerCase()
-          .includes(query.toLowerCase());
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setRequestError('');
 
-      return matchesClient && matchesWarranty && matchesQuery;
-    });
-  }, [buildings, filterValues.client, filterValues.warranty, query]);
+    buildingsApi.list({
+      search: search.trim() || undefined,
+      status: statusTab,
+      type: typeFilter,
+      clientId: isAdmin ? clientFilter : undefined,
+      page,
+      limit: pageSize,
+    })
+      .then((response) => {
+        if (cancelled) return;
+        setBuildings(response.data);
+        setTotal(response.meta.total);
+        setTotalPages(response.meta.totalPages);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setRequestError(getApiErrorMessage(error));
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
 
-  // Handle Add Building submit
-  const handleAddBuildingSubmit = (form: AddBuildingInputs) => {
-    const newId = form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const newBuilding: BuildingItem = {
-      id: newId || `building-${Date.now()}`,
-      name: form.name,
-      address: form.address,
-      client: form.client || "Harbor Group",
-      sections: 1,
-      sqFt: "5,000",
-      openJobs: 0,
-      warranty: "Active · 2030",
-      warrantyStatus: "active",
-      status: "Active",
-      roofSections: [
-        {
-          section: "Section A",
-          sqFt: "5,000",
-          warranty: "Active · 2030",
-          warrantyStatus: "active",
-          openJobs: 0,
-        },
-      ],
-      recentJobs: [],
-    };
+    return () => { cancelled = true; };
+  }, [search, statusTab, typeFilter, clientFilter, page, isAdmin]);
 
-    setBuildings((prev) => [newBuilding, ...prev]);
-    setAddBuildingOpen(false);
-    addBuildingForm.reset();
-    showNotification({
-      status: "success",
-      title: "Building added",
-      message: `${newBuilding.name} was created and linked to ${newBuilding.client}.`,
-    });
+  useEffect(() => { setPage(1); }, [search, statusTab, typeFilter, clientFilter]);
+
+
+  const activeTab = statusTab === 'active';
+  const reload = async () => {
+    try {
+      const response = await buildingsApi.list({
+        search: search.trim() || undefined,
+        status: statusTab,
+        type: typeFilter,
+        clientId: isAdmin ? clientFilter : undefined,
+        page,
+        limit: pageSize,
+      });
+      setBuildings(response.data);
+      setTotal(response.meta.total);
+      setTotalPages(response.meta.totalPages);
+      if (detailBuilding) {
+        const refreshed = response.data.find((building) => building.id === detailBuilding.id);
+        if (refreshed) setDetailBuilding(refreshed);
+      }
+      setRequestError('');
+    } catch (error) {
+      setRequestError(getApiErrorMessage(error));
+    }
   };
 
-  // Handle Save in Detail View
-  const handleSaveDetail = () => {
-    if (!selectedBuilding) return;
-    setBuildings((prev) =>
-      prev.map((b) =>
-        b.id === selectedBuilding.id
-          ? {
-              ...b,
-              name: detailName || b.name,
-              address: detailAddress || b.address,
-              client: detailClient || b.client,
-            }
-          : b
-      )
-    );
-    showNotification({
-      status: "success",
-      title: "Building updated",
-      message: `${detailName || selectedBuilding.name} details have been saved.`,
-    });
+  const openCreate = () => { setSelectedBuilding(null); setModalOpen(true); };
+  const openEdit = (building: BuildingRecord) => { setSelectedBuilding(building); setModalOpen(true); };
+  const closeModal = () => { if (!saving) setModalOpen(false); };
+
+  const handleSave = async (values: BuildingFormValues) => {
+    setSaving(true);
+    try {
+      if (selectedBuilding) {
+        const updated = await buildingsApi.update(selectedBuilding.id, values);
+        setBuildings((current) => current.map((building) => building.id === updated.id ? updated : building));
+        setDetailBuilding((current) => current?.id === updated.id ? updated : current);
+        showNotification({ status: 'success', title: 'Building updated', message: `${updated.name} has been updated.` });
+      } else {
+        const created = await buildingsApi.create(values);
+        showNotification({ status: 'success', title: 'Building created', message: `${created.name} has been added.` });
+        setStatusTab('active');
+        setSearch('');
+        setTypeFilter('');
+        setClientFilter('');
+        setPage(1);
+      }
+      setModalOpen(false);
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Save failed', message: getApiErrorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // Handle Archive / Restore toggle in Detail View
-  const handleToggleArchive = () => {
-    if (!selectedBuilding) return;
-    const nextStatus =
-      selectedBuilding.status === "Active" ? "Archived" : "Active";
-    setBuildings((prev) =>
-      prev.map((b) =>
-        b.id === selectedBuilding.id ? { ...b, status: nextStatus } : b
-      )
-    );
-    showNotification({
-      status: "info",
-      title:
-        nextStatus === "Archived"
-          ? "Building archived"
-          : "Building restored",
-      message: `${selectedBuilding.name} is now ${nextStatus.toLowerCase()}.`,
-    });
-    setSelectedBuildingId(null);
+  const handleArchive = async (building: BuildingRecord) => {
+    if (!window.confirm(`Archive ${building.name}? Its roof sections and linked history will be retained.`)) return;
+    try {
+      await buildingsApi.archive(building.id);
+      showNotification({ status: 'success', title: 'Building archived', message: `${building.name} has been archived.` });
+      if (detailBuilding?.id === building.id) setDetailBuilding(null);
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Archive failed', message: getApiErrorMessage(error) });
+    }
   };
 
-  // ----------------------------------------------------
-  // SCREEN 2: BUILDING DETAIL VIEW
-  // ----------------------------------------------------
-  if (selectedBuilding) {
+  const handleRestore = async (building: BuildingRecord) => {
+    try {
+      await buildingsApi.restore(building.id);
+      if (detailBuilding?.id === building.id) setDetailBuilding(null);
+      showNotification({ status: 'success', title: 'Building restored', message: `${building.name} is active again.` });
+      await reload();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Restore failed', message: getApiErrorMessage(error) });
+    }
+  };
+
+  if (detailBuilding) {
     return (
-      <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Top Header Row with Back link */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setSelectedBuildingId(null)}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0ea5e9] hover:text-[#0284c7] transition-colors cursor-pointer group mb-2"
-          >
-            <HiChevronLeft className="size-4 stroke-[2.5] group-hover:-translate-x-0.5 transition-transform" />
-            <span>Back to Buildings</span>
-          </button>
+      <div className="mx-auto min-w-0 max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <button type="button" onClick={() => setDetailBuilding(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-sky-600 hover:text-sky-700">
+          <HiArrowLeft className="size-4" /> Back to buildings
+        </button>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-                {selectedBuilding.name}
-              </h1>
-              <p className="mt-1 text-sm text-slate-500 font-medium">
-                {selectedBuilding.address} · Client: {selectedBuilding.client}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <ActionButton
-                label={
-                  selectedBuilding.status === "Active"
-                    ? "Archive building"
-                    : "Unarchive building"
-                }
-                variant="danger"
-                className="rounded-full shadow-sm"
-                onClick={handleToggleArchive}
-              />
-              <ActionButton
-                label="Save"
-                variant="primary"
-                className="rounded-full shadow-sm px-6"
-                onClick={handleSaveDetail}
-              />
-            </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{detailBuilding.name}</h1>
+            <p className="mt-1 text-sm font-medium text-slate-500">{detailBuilding.address || 'No address added'} · {detailBuilding.client?.name || 'No client assigned'}</p>
+            <div className="mt-3"><BuildingTypeBadge type={detailBuilding.type} /></div>
           </div>
+          {isAdmin && <div className="flex flex-wrap gap-2">
+            {detailBuilding.archivedAt ? <button type="button" onClick={() => void handleRestore(detailBuilding)} className="inline-flex items-center gap-2 rounded-full border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"><HiArrowUturnLeft className="size-4" /> Restore building</button> : <><button type="button" onClick={() => openEdit(detailBuilding)} className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><HiPencilSquare className="size-4" /> Edit building</button><button type="button" onClick={() => void handleArchive(detailBuilding)} className="inline-flex items-center gap-2 rounded-full border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"><HiArchiveBox className="size-4" /> Archive</button></>}
+          </div>}
         </div>
 
-        {/* Two-column Detail Content */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Building info + Roof sections */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Card 1: Building info */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Building info
-              </h2>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                    Name
-                  </label>
-                  <input
-                    type="text"
-                    value={detailName}
-                    onChange={(e) => setDetailName(e.target.value)}
-                    className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Address
-                    </label>
-                    <input
-                      type="text"
-                      value={detailAddress}
-                      onChange={(e) => setDetailAddress(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      Client
-                    </label>
-                    <select
-                      value={detailClient}
-                      onChange={(e) => setDetailClient(e.target.value)}
-                      className="w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all cursor-pointer"
-                    >
-                      {buildingsData.clients.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Card 2: Roof sections */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-bold text-slate-900">
-                  Roof sections
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    showNotification({
-                      status: "info",
-                      title: "Add Section",
-                      message: "Add section clicked.",
-                    });
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-[#0ea5e9] hover:bg-sky-100 px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <HiPlus className="size-3.5 stroke-[2.5]" />
-                  <span>Add section</span>
-                </button>
-              </div>
-
-              {/* Sections Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        SECTION
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        SQ FT
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        WARRANTY
-                      </th>
-                      <th className="py-3 px-4 text-[11px] font-bold tracking-wider text-slate-400 uppercase whitespace-nowrap">
-                        OPEN JOBS
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {selectedBuilding.roofSections.length > 0 ? (
-                      selectedBuilding.roofSections.map((sec, idx) => (
-                        <tr
-                          key={idx}
-                          className="hover:bg-slate-50/70 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 text-sm font-bold text-slate-900 whitespace-nowrap">
-                            {sec.section}
-                          </td>
-                          <td className="py-3.5 px-4 text-sm font-medium text-slate-700 whitespace-nowrap">
-                            {sec.sqFt}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <WarrantyBadge value={sec.warranty} />
-                          </td>
-                          <td className="py-3.5 px-4 text-sm font-medium text-slate-700 whitespace-nowrap">
-                            {sec.openJobs}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={4}
-                          className="py-6 text-center text-sm text-slate-400"
-                        >
-                          No roof sections recorded.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </div>
-
-          {/* Right Column: Roof image + Recent jobs */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Card 1: Roof image */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Roof image
-              </h2>
-              <div className="aspect-16/10 rounded-2xl bg-[#dff1fd] border border-sky-100 flex items-center justify-center">
-                <LuImage className="size-10 text-[#38bdf8]" />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  showNotification({
-                    status: "info",
-                    title: "Image Upload",
-                    message: "Replace image clicked.",
-                  });
-                }}
-                className="w-full mt-4 flex items-center justify-center gap-2 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm py-2.5 px-5 shadow-2xs transition-colors cursor-pointer"
-              >
-                <LuImage className="size-4 text-slate-600" />
-                <span>Replace image</span>
-              </button>
-            </Card>
-
-            {/* Card 2: Recent jobs */}
-            <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Recent jobs
-              </h2>
-
-              <div className="divide-y divide-slate-100">
-                {selectedBuilding.recentJobs.length > 0 ? (
-                  selectedBuilding.recentJobs.map((job, idx) => (
-                    <div
-                      key={idx}
-                      className="py-3 flex items-center justify-between gap-2"
-                    >
-                      <span className="font-bold text-sm text-slate-900">
-                        {job.reference}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="type">{job.type}</Badge>
-                        <Badge variant="status">{job.status}</Badge>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="py-4 text-sm text-slate-400 text-center">
-                    No recent jobs for this building.
-                  </p>
-                )}
-              </div>
-            </Card>
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Roof sections</p><p className="mt-2 text-2xl font-bold text-slate-900">{detailBuilding.roofSectionCount}</p></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Total roof area</p><p className="mt-2 text-2xl font-bold text-slate-900">{formatArea(detailBuilding.totalRoofAreaSqFt)}</p></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">HVAC units</p><p className="mt-2 text-2xl font-bold text-slate-900">{detailBuilding.hvacUnitCount}</p></div>
         </div>
+
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">Roof sections</h2><p className="mt-1 text-xs text-slate-500">Warranty summary: {warrantyLabels[detailBuilding.warrantySummary]}</p></div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50"><tr>{['SECTION', 'AREA', 'MEMBRANE', 'CONDITION', 'WARRANTY'].map((heading) => <th key={heading} className="whitespace-nowrap px-5 py-3 text-[11px] font-bold tracking-wide text-slate-400">{heading}</th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {detailBuilding.roofSections.length === 0
+                  ? <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-slate-500">No roof sections have been recorded for this building yet.</td></tr>
+                  : detailBuilding.roofSections.map((section) => <tr key={section.id}>
+                    <td className="px-5 py-4 text-sm font-semibold text-slate-800">{section.label}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{section.squareFeet === null ? '—' : formatArea(section.squareFeet)}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{section.membrane || '—'}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{section.condition || '—'}</td>
+                    <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${section.warranty ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{section.warranty ? 'Covered' : 'Not covered'}</span></td>
+                  </tr>)}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <p className="text-xs text-slate-400">Roof section and HVAC equipment editing are handled in their respective management modules.</p>
+
+        {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setModalOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="building-form-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+            <div className="mb-6"><h2 id="building-form-title" className="text-xl font-bold text-slate-900">Edit building</h2><p className="mt-1 text-sm text-slate-500">Update this building&apos;s details and client assignment.</p></div>
+            {clientLoadError && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Client options could not be loaded: {clientLoadError}</p>}
+            <BuildingForm initialBuilding={selectedBuilding} clients={clients} onSubmit={handleSave} onCancel={closeModal} isSubmitting={saving} />
+          </div>
+        </div>}
       </div>
     );
   }
 
-  // ----------------------------------------------------
-  // SCREEN 1: BUILDINGS LIST VIEW
-  // ----------------------------------------------------
-  const ActionButtons = ({ id }: { id: any }) => {
-    return (
-      <ActionButton
-        label="Open"
-        variant="link"
-        className="text-sm font-semibold"
-        onClick={() => handleOpenDetail(id)}
-      />
-    );
-  };
-
-  // Filter bar + DynamicTable for one tab (following jobs/page.tsx pattern)
-  const renderTabContent = (rows: BuildingItem[]) => {
-    // Prepare table display data compatible with DynamicTable's verifyParam
-    const tableData = rows.map((b) => ({
-      ...b,
-      buildingDisplay: (
-        <div>
-          <div className="font-bold text-slate-900 leading-snug">{b.name}</div>
-          <div className="text-xs text-slate-400 font-normal mt-0.5">
-            {b.address}
-          </div>
-        </div>
-      ),
-      warrantyDisplay: <WarrantyBadge value={b.warranty} />,
-    }));
-
-    return (
-      <div className="space-y-6">
-        <Card padding="p-0" className="border-0 shadow-none bg-transparent">
-          <FilterBar
-            placeholder="Search buildings or addresses"
-            value={query}
-            handleChange={(v) => {
-              setQuery(v);
-              setPage(0);
-            }}
-          >
-            <SelectFields
-              label="Client"
-              fieldName="client"
-              control={filters.control}
-              variant="filter"
-              placeholder="Client"
-              options={clientOptions}
-            />
-
-            <SelectFields
-              label="Warranty"
-              fieldName="warranty"
-              control={filters.control}
-              variant="filter"
-              placeholder="Warranty"
-              options={warrantyOptions}
-            />
-          </FilterBar>
-        </Card>
-
-        <div className="mt-5 w-full min-w-0 overflow-hidden">
-          <DynamicTable
-            tableHeader={[ "BUILDING", "CLIENT", "SECTIONS", "SQ FT", "OPEN JOBS", "WARRANTY" ]}
-            verifyParam={[ "buildingDisplay", "client", "sections", "sqFt", "openJobs", "warrantyDisplay" ]}
-            data={tableData.slice(page * 5, page * 5 + 5)}
-            Action={ActionButtons}
-            actionText=""
-            count={rows.length}
-            page={page}
-            rowsPerPage={5}
-            onPageChange={setPage}
-            fetchList={() => rows}
-            itemLabel="buildings"
-          />
-        </div>
-      </div>
-    );
-  };
-
-  // Active / Archived counts
-  const activeRows = baseFiltered.filter((b) => b.status === "Active");
-  const archivedRows = baseFiltered.filter((b) => b.status === "Archived");
-
-  const tabsConfig = [
-    {
-      title: "Active",
-      count: buildings.filter((b) => b.status === "Active").length,
-      component: renderTabContent(activeRows),
-    },
-    {
-      title: "Archived",
-      count: buildings.filter((b) => b.status === "Archived").length,
-      component: renderTabContent(archivedRows),
-    },
-  ];
-
   return (
-    <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Top Header */}
+    <div className="mx-auto min-w-0 max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Buildings
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 font-medium">
-            Archived buildings are hidden from active lists.
-          </p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Buildings</h1>
+          <p className="mt-1 text-sm font-medium text-slate-500">Manage building profiles, client assignments and property records.</p>
         </div>
+        {isAdmin && <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-full bg-sky-500 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-sky-600"><HiPlus className="size-4" /> Add building</button>}
+      </div>
 
-        {/* SCREEN 3: Add building Modal using ModalButton */}
-        <div className="flex items-center gap-3">
-          <ModalButton
-            open={addBuildingOpen}
-            setOpen={setAddBuildingOpen}
-            title="Add building"
-            trigger={
-              <ActionButton
-                icon={<HiPlus className="size-4 stroke-[2.5]" />}
-                label="Add building"
-                className="shadow-md"
-              />
-            }
-          >
-            <BuildingForm setBuildings={setBuildings} setAddBuildingOpen={setAddBuildingOpen} showNotification={showNotification} clientOptions={clientOptions} />
-          </ModalButton>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setStatusTab('active')} className={`rounded-full px-4 py-2 text-sm font-semibold ${activeTab ? 'bg-sky-500 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>Active buildings{activeTab ? ` (${total})` : ''}</button>
+        {isAdmin && <button type="button" onClick={() => setStatusTab('archived')} className={`rounded-full px-4 py-2 text-sm font-semibold ${!activeTab ? 'bg-sky-500 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>Archived buildings{!activeTab ? ` (${total})` : ''}</button>}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm lg:flex-row">
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search building, address or client" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-400 focus:bg-white" />
+        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as BuildingType | '')} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" aria-label="Filter by building type">
+          <option value="">All service types</option><option value="ROOFING">Roofing</option><option value="HVAC">HVAC</option><option value="BOTH">Roofing + HVAC</option>
+        </select>
+        {isAdmin && <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700" aria-label="Filter by client">
+          <option value="">All clients</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+        </select>}
+      </div>
+
+      {requestError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{requestError}<button type="button" onClick={() => void reload()} className="ml-3 font-semibold underline">Retry</button></div>}
+
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead className="bg-slate-50"><tr className="border-b border-slate-100">
+              {['BUILDING', 'CLIENT', 'SERVICE TYPE', 'ROOF SECTIONS', 'ROOF AREA', 'ACTIONS'].map((heading) => <th key={heading} className="whitespace-nowrap px-5 py-4 text-[11px] font-bold tracking-wider text-slate-400">{heading}</th>)}
+            </tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? <tr><td colSpan={6} className="px-5 py-14 text-center text-sm text-slate-500">Loading buildings…</td></tr>
+                : buildings.length === 0 ? <tr><td colSpan={6} className="px-5 py-14 text-center text-sm text-slate-500">No {statusTab} buildings found.</td></tr>
+                  : buildings.map((building) => <tr key={building.id} className="transition hover:bg-slate-50/70">
+                    <td className="px-5 py-4"><button type="button" onClick={() => setDetailBuilding(building)} className="text-left font-bold text-sky-700 hover:text-sky-800">{building.name}</button><div className="mt-1 text-xs text-slate-400">{building.address || 'No address added'}</div></td>
+                    <td className="px-5 py-4 text-sm font-medium text-slate-700">{building.client?.name || 'Unassigned'}</td>
+                    <td className="px-5 py-4"><BuildingTypeBadge type={building.type} /></td>
+                    <td className="px-5 py-4 text-sm text-slate-700">{building.roofSectionCount}</td>
+                    <td className="px-5 py-4 text-sm text-slate-700">{formatArea(building.totalRoofAreaSqFt)}</td>
+                    <td className="px-5 py-4"><div className="flex items-center gap-3">
+                      <button type="button" onClick={() => setDetailBuilding(building)} className="text-sm font-semibold text-sky-600 hover:text-sky-700">View</button>
+                      {isAdmin && <>
+                        {activeTab
+                          ? <><button type="button" onClick={() => openEdit(building)} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600 hover:text-sky-700"><HiPencilSquare className="size-4" /> Edit</button><button type="button" onClick={() => void handleArchive(building)} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-rose-600"><HiArchiveBox className="size-4" /> Archive</button></>
+                          : <button type="button" onClick={() => void handleRestore(building)} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"><HiArrowUturnLeft className="size-4" /> Restore</button>}
+                      </>}
+                    </div></td>
+                  </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500">{total === 0 ? 'No buildings' : `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total} buildings`}</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40">Previous</button>
+            <span className="min-w-16 text-center text-xs font-semibold text-slate-500">{totalPages === 0 ? '0 / 0' : `${page} / ${totalPages}`}</span>
+            <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40">Next</button>
+          </div>
         </div>
       </div>
 
-      {/* DynamicTabs component used exactly like in jobs/page.tsx */}
-      <DynamicTabs steps={tabsConfig} onChange={() => setPage(0)} />
+      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setModalOpen(false); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="building-form-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+          <div className="mb-6"><h2 id="building-form-title" className="text-xl font-bold text-slate-900">{selectedBuilding ? 'Edit building' : 'Add building'}</h2><p className="mt-1 text-sm text-slate-500">{selectedBuilding ? 'Update this building profile.' : 'Create a building and optionally link it to an active client.'}</p></div>
+          {clientLoadError && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Client options could not be loaded: {clientLoadError}</p>}
+          <BuildingForm initialBuilding={selectedBuilding} clients={clients} onSubmit={handleSave} onCancel={closeModal} isSubmitting={saving} />
+        </div>
+      </div>}
     </div>
   );
 }

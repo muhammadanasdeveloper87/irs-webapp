@@ -1,106 +1,79 @@
-import React from 'react'
-import InputFields from '../InputFields'
-import SelectFields from '../SelectFields'
-import ButtonContainer from '../buttonContainer'
-import ActionButton from '../actionButton'
-import { useForm } from 'react-hook-form'
-import { AddBuildingInputs, BuildingItem } from '@/types/BuildingsScreens'
+'use client';
 
-export default function BuildingForm(props) {
-    const { setBuildings, setAddBuildingOpen, showNotification, clientOptions } = props;
+import { useForm } from 'react-hook-form';
+import type { ClientRecord } from '@/services/clients.service';
+import type { BuildingFormValues, BuildingRecord } from '@/services/buildings.service';
 
-    const addBuildingForm = useForm<AddBuildingInputs>({
-        defaultValues: {
-            name: "",
-            address: "",
-            client: "",
-        },
-    });
+interface BuildingFormProps {
+  initialBuilding: BuildingRecord | null;
+  clients: ClientRecord[];
+  onSubmit: (values: BuildingFormValues) => Promise<void>;
+  onCancel: () => void;
+  isSubmitting: boolean;
+}
 
+const fieldClassName = 'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-100 disabled:bg-slate-50';
+const labelClassName = 'block text-xs font-semibold text-slate-600';
 
-    // Handle Add Building submit
-      const handleAddBuildingSubmit = (form: AddBuildingInputs) => {
-        const newId = form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-        const newBuilding: BuildingItem = {
-          id: newId || `building-${Date.now()}`,
-          name: form.name,
-          address: form.address,
-          client: form.client || "Harbor Group",
-          sections: 1,
-          sqFt: "5,000",
-          openJobs: 0,
-          warranty: "Active · 2030",
-          warrantyStatus: "active",
-          status: "Active",
-          roofSections: [
-            {
-              section: "Section A",
-              sqFt: "5,000",
-              warranty: "Active · 2030",
-              warrantyStatus: "active",
-              openJobs: 0,
-            },
-          ],
-          recentJobs: [],
-        };
-    
-        setBuildings((prev) => [newBuilding, ...prev]);
-        setAddBuildingOpen(false);
-        addBuildingForm.reset();
-        showNotification({
-          status: "success",
-          title: "Building added",
-          message: `${newBuilding.name} was created and linked to ${newBuilding.client}.`,
-        });
-      };
+export default function BuildingForm({ initialBuilding, clients, onSubmit, onCancel, isSubmitting }: BuildingFormProps) {
+  const form = useForm<BuildingFormValues>({
+    defaultValues: {
+      name: initialBuilding?.name ?? '',
+      address: initialBuilding?.address ?? '',
+      clientId: initialBuilding?.clientId ?? '',
+      type: initialBuilding?.type ?? 'ROOFING',
+    },
+  });
 
-    return (
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+      <div>
+        <label className={labelClassName} htmlFor="building-name">Building name *</label>
+        <input
+          id="building-name"
+          {...form.register('name', { required: 'Building name is required.', maxLength: { value: 160, message: 'Use 160 characters or fewer.' } })}
+          className={fieldClassName}
+          placeholder="e.g. Harbor Plaza"
+          disabled={isSubmitting}
+        />
+        {form.formState.errors.name && <p className="mt-1 text-xs text-rose-600">{form.formState.errors.name.message}</p>}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-            <form
-                onSubmit={addBuildingForm.handleSubmit(handleAddBuildingSubmit)}
-                className="space-y-4"
-            >
-                <p className="-mt-3 mb-2 text-sm text-slate-500 font-medium">
-                    Create a building and link it to a client
-                </p>
-
-                <InputFields
-                    label="Name"
-                    fieldName="name"
-                    control={addBuildingForm.control}
-                    rules={{ required: "Building name is required" }}
-                    error={addBuildingForm.formState.errors.name}
-                    placeholder="e.g. Harbor Bistro Punch Merchant"
-                />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <InputFields
-                        label="Address"
-                        fieldName="address"
-                        control={addBuildingForm.control}
-                        rules={{ required: "Address is required" }}
-                        error={addBuildingForm.formState.errors.address}
-                        placeholder="412 Harbor Rd"
-                    />
-
-                    <SelectFields
-                        label="Client"
-                        fieldName="client"
-                        control={addBuildingForm.control}
-                        options={clientOptions}
-                        placeholder="Select client"
-                    />
-                </div>
-
-                <ButtonContainer>
-                    <ActionButton
-                        label="Cancel"
-                        variant="secondary"
-                        onClick={() => setAddBuildingOpen(false)}
-                    />
-                    <ActionButton label="Add building" type="submit" />
-                </ButtonContainer>
-            </form>
+          <label className={labelClassName} htmlFor="building-address">Address</label>
+          <input
+            id="building-address"
+            {...form.register('address', { maxLength: { value: 500, message: 'Use 500 characters or fewer.' } })}
+            className={fieldClassName}
+            placeholder="Street address"
+            disabled={isSubmitting}
+          />
+          {form.formState.errors.address && <p className="mt-1 text-xs text-rose-600">{form.formState.errors.address.message}</p>}
         </div>
-    )
+        <div>
+          <label className={labelClassName} htmlFor="building-type">Service type *</label>
+          <select id="building-type" {...form.register('type', { required: true })} className={fieldClassName} disabled={isSubmitting}>
+            <option value="ROOFING">Roofing</option>
+            <option value="HVAC">HVAC</option>
+            <option value="BOTH">Roofing + HVAC</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label className={labelClassName} htmlFor="building-client">Linked client</label>
+        <select id="building-client" {...form.register('clientId')} className={fieldClassName} disabled={isSubmitting}>
+          <option value="">No client assigned</option>
+          {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+        </select>
+        <p className="mt-1 text-xs text-slate-400">Only active clients can be linked to a building.</p>
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onCancel} disabled={isSubmitting} className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+        <button type="submit" disabled={isSubmitting} className="rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-60">{isSubmitting ? 'Saving…' : initialBuilding ? 'Save changes' : 'Create building'}</button>
+      </div>
+    </form>
+  );
 }
