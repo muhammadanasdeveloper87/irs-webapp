@@ -4,9 +4,10 @@ import { BuildingsModule } from './buildings/buildings.module';
 import { ClientsModule } from './clients/clients.module';
 import { PrismaModule } from './prisma.module';
 import { HealthController } from './health.controller';
+import { RoofSectionsModule } from './roof-sections/roof-sections.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule],
+  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule, RoofSectionsModule],
   controllers: [HealthController],
 })
 export class AppModule {}
