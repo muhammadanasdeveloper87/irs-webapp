@@ -65,6 +65,12 @@ enum JobPhotoCategory {
   WORK
 }
 
+enum ApprovalDecision {
+  APPROVED
+  COMPLETED
+  DECLINED
+}
+
 model Client {
   id           String             @id @default(uuid())
   name         String
@@ -99,6 +105,7 @@ model User {
   updatedAt          DateTime  @updatedAt
   sessions           Session[]
   jobAssignments     JobAssignment[]
+  approvalDecisions  JobApproval[]
 
   @@index([clientId])
 }
@@ -215,25 +222,26 @@ model JobSequence {
 
 model Job {
   id                String       @id @default(uuid())
-  reference          String       @unique
-  type               JobType
-  projectName        String
-  buildingId         String
-  building           Building     @relation(fields: [buildingId], references: [id], onDelete: Restrict)
-  clientId           String
-  client             Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  status             JobStatus    @default(NEW)
-  reporterName       String
-  reporterRole       String
-  reporterInitials   String
-  description        String
-  workNote           String       @default("")
-  archivedAt         DateTime?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  assignments        JobAssignment[]
-  diary              JobDiary[]
-  photos             JobPhoto[]
+  reference         String       @unique
+  type              JobType
+  projectName       String
+  buildingId        String
+  building          Building     @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  clientId          String
+  client            Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status            JobStatus    @default(NEW)
+  reporterName      String
+  reporterRole      String
+  reporterInitials  String
+  description       String
+  workNote          String       @default("")
+  archivedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  assignments       JobAssignment[]
+  diary             JobDiary[]
+  photos            JobPhoto[]
+  approvalDecisions JobApproval[]
 
   @@index([type])
   @@index([status])
@@ -267,16 +275,32 @@ model JobDiary {
 }
 
 model JobPhoto {
-  id        String   @id @default(uuid())
+  id        String          @id @default(uuid())
   jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job       Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   filename  String
   mimeType  String
   category  JobPhotoCategory @default(REPORT)
   size      Int
-  data      Bytes    @db.ByteA
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  data      Bytes           @db.ByteA
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 
   @@index([jobId, createdAt])
+}
+
+model JobApproval {
+  id            String           @id @default(uuid())
+  jobId         String
+  job           Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  decision      ApprovalDecision
+  note          String?
+  decidedById   String
+  decidedBy     User             @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedByName String
+  createdAt     DateTime         @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([decision, createdAt])
+  @@index([decidedById])
 }

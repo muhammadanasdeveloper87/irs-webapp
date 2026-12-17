@@ -9,9 +9,10 @@ import { HvacUnitsModule } from './hvac-units/hvac-units.module';
 import { HvacSchedulesModule } from './hvac-schedules/hvac-schedules.module';
 import { TeamModule } from './team/team.module';
 import { JobsModule } from './jobs/jobs.module';
+import { ApprovalsModule } from './approvals/approvals.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule, RoofSectionsModule, HvacUnitsModule, HvacSchedulesModule, TeamModule, JobsModule],
+  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule, RoofSectionsModule, HvacUnitsModule, HvacSchedulesModule, TeamModule, JobsModule, ApprovalsModule],
   controllers: [HealthController],
 })
 export class AppModule {}
