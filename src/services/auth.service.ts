@@ -34,6 +34,18 @@ export const apiClient = axios.create({
 let refreshInFlight: Promise<boolean> | null = null;
 let logoutRequested = false;
 
+// ADD THIS REQUEST INTERCEPTOR HERE
+apiClient.interceptors.request.use((config) => {
+  if (
+    typeof FormData !== 'undefined' &&
+    config.data instanceof FormData
+  ) {
+    config.headers.delete('Content-Type');
+  }
+
+  return config;
+});
+
 function hasLogoutMarker(): boolean {
   if (typeof window === 'undefined') return false;
   try {
