@@ -46,6 +46,25 @@ enum HvacScheduleStatus {
   STOPPED
 }
 
+enum JobType {
+  LEAK
+  ROOFING_PM
+  HVAC_PM
+  CUSTOM
+}
+
+enum JobStatus {
+  NEW
+  IN_PROGRESS
+  NEEDS_APPROVAL
+  COMPLETED
+}
+
+enum JobPhotoCategory {
+  REPORT
+  WORK
+}
+
 model Client {
   id           String             @id @default(uuid())
   name         String
@@ -61,6 +80,7 @@ model Client {
 
   users     User[]
   buildings Building[]
+  jobs      Job[]
 }
 
 model User {
@@ -78,6 +98,7 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
   sessions           Session[]
+  jobAssignments     JobAssignment[]
 
   @@index([clientId])
 }
@@ -128,6 +149,7 @@ model Building {
 
   roofSections RoofSection[]
   hvacUnits    HvacUnit[]
+  jobs         Job[]
 
   @@index([clientId])
 }
@@ -139,17 +161,17 @@ model RoofSection {
   label          String
   squareFeet     Decimal? @db.Decimal(14, 2)
   membrane       String?
-  profile         String?
-  deck            String?
-  insulation      String?
-  coping          String?
-  wallType        String?
-  installYear     Int?
-  lifeExpectancy  Int?
-  condition       String?
-  warranty        Boolean?
-  notes           String?
-  archivedAt      DateTime?
+  profile        String?
+  deck           String?
+  insulation     String?
+  coping         String?
+  wallType       String?
+  installYear    Int?
+  lifeExpectancy Int?
+  condition      String?
+  warranty       Boolean?
+  notes          String?
+  archivedAt     DateTime?
 
   @@unique([buildingId, label])
 }
@@ -184,4 +206,77 @@ model HvacSchedule {
   @@index([unitId])
   @@index([status])
   @@index([nextVisit])
+}
+
+model JobSequence {
+  type        JobType @id
+  nextNumber  Int     @default(1)
+}
+
+model Job {
+  id                String       @id @default(uuid())
+  reference          String       @unique
+  type               JobType
+  projectName        String
+  buildingId         String
+  building           Building     @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  clientId           String
+  client             Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status             JobStatus    @default(NEW)
+  reporterName       String
+  reporterRole       String
+  reporterInitials   String
+  description        String
+  workNote           String       @default("")
+  archivedAt         DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  assignments        JobAssignment[]
+  diary              JobDiary[]
+  photos             JobPhoto[]
+
+  @@index([type])
+  @@index([status])
+  @@index([buildingId])
+  @@index([clientId])
+  @@index([archivedAt])
+  @@index([createdAt])
+}
+
+model JobAssignment {
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assignedAt DateTime @default(now())
+
+  @@id([jobId, userId])
+  @@index([userId])
+}
+
+model JobDiary {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  author    String
+  text      String
+  color     String   @default("slate")
+  createdAt DateTime @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+model JobPhoto {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename  String
+  mimeType  String
+  category  JobPhotoCategory @default(REPORT)
+  size      Int
+  data      Bytes    @db.ByteA
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([jobId, createdAt])
 }
