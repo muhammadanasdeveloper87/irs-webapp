@@ -1,8 +1,9 @@
 import { apiClient, getApiErrorMessage } from '@/services/auth.service';
 import type { JobItem, JobAssigned, JobDiaryItem } from '@/utils/lists';
 
-export type JobType = 'Leak' | 'Roofing PM' | 'HVAC PM' | 'Custom';
+export type JobType = 'Leak' | 'Roofing PM' | 'HVAC PM' | 'Custom Assignment';
 export type JobStatus = 'New' | 'In Progress' | 'Needs Approval' | 'Completed';
+export type JobSource = 'ADMIN' | 'TEAM' | 'CUSTODIAN' | 'SYSTEM';
 
 export interface JobPhotoRecord {
   id: string;
@@ -14,26 +15,96 @@ export interface JobPhotoRecord {
   updatedAt: string;
 }
 
+export interface JobAttachmentRecord {
+  id: string;
+  filename: string;
+  mimeType: string;
+  category: 'REPORT' | 'WORK';
+  size: number;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
 export interface JobRecord extends JobItem {
   id: string;
   projectName: string;
-  buildingId: string;
-  clientId: string;
+  buildingId: string | null;
+  clientId: string | null;
+  isAllTeam: boolean;
+  source: JobSource;
+  completedAt: string | null;
+  completedById: string | null;
+  completedByName: string | null;
+  createdById: string | null;
+  createdByName: string | null;
+  building: { id: string; name: string; address: string | null; type: string; clientId: string | null } | null;
   photos: JobPhotoRecord[];
+  attachments: JobAttachmentRecord[];
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
   assigned: Array<JobAssigned & { id: string }>;
-  diary: Array<JobDiaryItem & { id: string; author: string }>;
+  diary: Array<JobDiaryItem & { id: string; author: string; eventType?: string; metadata?: unknown }>;
+  notes: Array<{ id: string; authorId: string | null; author: string; text: string; editedAt: string | null; createdAt: string }>;
+  leakDetails?: {
+    id?: string;
+    roofSection?: { id: string; label: string } | null;
+    reporterFirstName?: string | null;
+    reporterLastName?: string | null;
+    reporterPhone?: string | null;
+    reporterEmail?: string | null;
+    severity?: string | null;
+    originalLocked?: boolean;
+  } | null;
+  roofingPmDetails?: {
+    id?: string;
+    roofSection?: { id: string; label: string } | null;
+    inspectionDate?: string | null;
+    inspectorName?: string;
+    weather?: string | null;
+    roofConditions?: unknown;
+    flashingConditions?: unknown;
+    wallConditions?: unknown;
+    copingConditions?: unknown;
+    drainConditions?: unknown;
+    comments?: string | null;
+    repairsMade?: string | null;
+    repairsCount?: number;
+  } | null;
+  hvacPmVisit?: {
+    id?: string;
+    hvacUnit?: { id: string; name: string } | null;
+    visitDate?: string | null;
+    technicianName?: string | null;
+    furnaceTypeSnapshot?: string | null;
+    maintenancePlanSnapshot?: string | null;
+    checklist?: unknown;
+    comments?: string | null;
+  } | null;
+  customDetails?: { id?: string; title: string; description?: string | null } | null;
 }
 
 export interface JobCreateValues {
   type: JobType;
-  projectName: string;
-  buildingId: string;
-  clientId: string;
-  notes: string[];
+  projectName?: string;
+  title?: string;
+  buildingId?: string;
+  clientId?: string;
+  description?: string;
+  notes?: string[];
+  isAllTeam?: boolean;
   assignedUserIds?: string[];
+  roofSectionId?: string;
+  hvacUnitId?: string;
+  inspectionDate?: string;
+  visitDate?: string;
+  weather?: string;
+  reporterName?: string;
+  reporterFirstName?: string;
+  reporterLastName?: string;
+  reporterPhone?: string;
+  reporterEmail?: string;
+  severity?: string;
 }
 
 export interface JobListQuery {
@@ -41,7 +112,11 @@ export interface JobListQuery {
   type?: JobType | '';
   status?: JobStatus | '';
   clientId?: string;
+  buildingId?: string;
   assignedUserId?: string;
+  assignment?: 'all-team' | 'assigned';
+  from?: string;
+  to?: string;
   archived?: boolean;
   page?: number;
   limit?: number;
@@ -52,9 +127,11 @@ export interface JobListResponse {
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
 
+const CORE_JOBS = '/jobs';
+
 export const jobsApi = {
   async list(query: JobListQuery = {}): Promise<JobListResponse> {
-    const response = await apiClient.get<JobListResponse>('/jobs', {
+    const response = await apiClient.get<JobListResponse>(CORE_JOBS, {
       params: {
         ...query,
         archived: query.archived === undefined ? false : query.archived,
@@ -75,68 +152,102 @@ export const jobsApi = {
   },
 
   async get(reference: string): Promise<JobRecord> {
-    const response = await apiClient.get<JobRecord>(`/jobs/${encodeURIComponent(reference)}`);
+    const response = await apiClient.get<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}`);
     return response.data;
   },
 
   async create(values: JobCreateValues): Promise<JobRecord> {
-    const response = await apiClient.post<JobRecord>('/jobs', values);
+    const response = await apiClient.post<JobRecord>(CORE_JOBS, values);
     return response.data;
   },
 
   async updateStatus(reference: string, status: JobStatus): Promise<JobRecord> {
-    const response = await apiClient.patch<JobRecord>(`/jobs/${encodeURIComponent(reference)}`, { status });
+    const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}`, { status });
+    return response.data;
+  },
+
+  async updateFields(reference: string, values: Partial<JobCreateValues> & { description?: string }): Promise<JobRecord> {
+    const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}`, values);
     return response.data;
   },
 
   async addDiaryNote(reference: string, note: string): Promise<JobRecord> {
-    const response = await apiClient.post<JobRecord>(`/jobs/${encodeURIComponent(reference)}/diary`, { note });
+    const response = await apiClient.post<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/diary`, { note });
     return response.data;
   },
 
-  async assign(reference: string, teamMemberIds: string[]): Promise<JobRecord> {
-    const response = await apiClient.patch<JobRecord>(`/jobs/${encodeURIComponent(reference)}/assignments`, { teamMemberIds });
+  async editNote(reference: string, noteId: string, note: string): Promise<JobRecord> {
+    const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/notes/${encodeURIComponent(noteId)}`, { note });
     return response.data;
+  },
+
+  async assign(reference: string, teamMemberIds: string[], allTeam = false): Promise<JobRecord> {
+    const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/assignments`, {
+      teamMemberIds,
+      allTeam,
+    });
+    return response.data;
+  },
+
+  async moveToAllTeam(reference: string): Promise<JobRecord> {
+    return this.assign(reference, [], true);
   },
 
   async archive(reference: string): Promise<void> {
-    await apiClient.patch(`/jobs/${encodeURIComponent(reference)}/archive`);
+    await apiClient.patch(`${CORE_JOBS}/${encodeURIComponent(reference)}/archive`);
   },
 
   async restore(reference: string): Promise<void> {
-    await apiClient.patch(`/jobs/${encodeURIComponent(reference)}/restore`);
+    await apiClient.patch(`${CORE_JOBS}/${encodeURIComponent(reference)}/restore`);
   },
 
   async uploadPhotos(reference: string, files: File[], category: 'REPORT' | 'WORK' = 'REPORT'): Promise<JobRecord> {
-    const form = new FormData();
-    files.forEach((file) => form.append('photos', file));
-    form.append('category', category);
-    const response = await apiClient.post<JobRecord>(
-      `/jobs/${encodeURIComponent(reference)}/photos`,
-      form,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
-    return response.data;
+    if (!files.length) return this.get(reference);
+    let latest: JobRecord | null = null;
+    for (let offset = 0; offset < files.length; offset += 5) {
+      const form = new FormData();
+      files.slice(offset, offset + 5).forEach((file) => form.append('photos', file));
+      form.append('category', category);
+      const response = await apiClient.post<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/photos`, form);
+      latest = response.data;
+    }
+    return latest as JobRecord;
   },
 
   async replacePhoto(reference: string, photoId: string, file: File): Promise<JobRecord> {
     const form = new FormData();
     form.append('photo', file);
-    const response = await apiClient.put<JobRecord>(
-      `/jobs/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}`,
-      form,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
+    const response = await apiClient.put<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}`, form);
     return response.data;
   },
 
   async deletePhoto(reference: string, photoId: string): Promise<void> {
-    await apiClient.delete(`/jobs/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}`);
+    await apiClient.delete(`${CORE_JOBS}/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}`);
   },
 
   async photoBlob(reference: string, photoId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
-      `/jobs/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}/content`,
+      `${CORE_JOBS}/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}/content`,
+      { responseType: 'blob' },
+    );
+    return response.data;
+  },
+
+  async uploadAttachments(reference: string, files: File[]): Promise<JobRecord> {
+    if (!files.length) return this.get(reference);
+    let latest: JobRecord | null = null;
+    for (let offset = 0; offset < files.length; offset += 5) {
+      const form = new FormData();
+      files.slice(offset, offset + 5).forEach((file) => form.append('files', file));
+      const response = await apiClient.post<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/attachments`, form);
+      latest = response.data;
+    }
+    return latest as JobRecord;
+  },
+
+  async attachmentBlob(reference: string, attachmentId: string): Promise<Blob> {
+    const response = await apiClient.get<Blob>(
+      `${CORE_JOBS}/${encodeURIComponent(reference)}/attachments/${encodeURIComponent(attachmentId)}/content`,
       { responseType: 'blob' },
     );
     return response.data;

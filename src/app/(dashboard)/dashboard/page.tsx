@@ -21,14 +21,9 @@ import { Avatar } from "@/components/Avatar";
 import { useJobs } from "@/context/JobsContext";
 import { TbClipboardText } from "react-icons/tb";
 
-type JobType = "Leak" | "Roofing PM" | "HVAC PM" | "Custom";
+import type { JobType } from "@/services/jobs.service";
 
-interface QuickCreateInputs {
-  type: "Leak" | "Roofing PM" | "HVAC PM" | "Custom";
-  location: string;
-  client: string;
-  description: string;
-}
+type QuickCreateType = JobType | "Custom";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -43,13 +38,10 @@ export default function DashboardPage() {
     if (!open) setSelectedType(undefined);
   };
 
-  const openWithType = (type: JobType) => {
-    if (type === "Custom") {
-    } else {
-      setSelectedType(type);
-    }
-    setCreateOpen(true);
-  };
+  const openWithType = (type: QuickCreateType) => {
+  setSelectedType(type === "Custom" ? undefined : type);
+  setCreateOpen(true);
+};
 
   return (
     <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">

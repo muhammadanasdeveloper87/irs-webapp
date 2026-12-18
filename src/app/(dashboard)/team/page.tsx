@@ -16,13 +16,15 @@ import Badge from '@/components/Badge';
 import { useJobs } from '@/context/JobsContext';
 import cn from '@/components/cn';
 import { teamApi } from '@/services/team.service';
-import type { AddMemberInputs, TeamFilterInputs, TeamMemberItem } from '@/types/Team';
+import type { AddMemberInputs, TeamFilterInputs, TeamMemberItem, TeamRole } from '@/types/Team';
 import { getApiErrorMessage } from '@/services/auth.service';
+
 
 const ROWS_PER_PAGE = 5;
 const roleOptions = [
-  { label: 'Technician', value: 'Technician' },
   { label: 'Admin', value: 'Admin' },
+  { label: 'Manager', value: 'Manager' },
+  { label: 'Technician', value: 'Technician' },
 ];
 const statusOptions = [
   { label: 'On duty', value: 'On duty' },
@@ -57,7 +59,7 @@ export default function TeamPage() {
   const [inviteLink, setInviteLink] = useState('');
   const [detailName, setDetailName] = useState('');
   const [detailEmail, setDetailEmail] = useState('');
-  const [detailRole, setDetailRole] = useState<'Admin' | 'Technician'>('Technician');
+ const [detailRole, setDetailRole] = useState<TeamRole>('Technician');
 
   const filters = useForm<TeamFilterInputs>({ defaultValues: { role: '', status: '' } });
   const filterValues = useWatch({ control: filters.control });
@@ -139,7 +141,7 @@ export default function TeamPage() {
     if (!selectedMember) return;
     setSaving(true);
     try {
-      const updateValues: { name: string; role: 'Admin' | 'Technician'; email?: string } = {
+      const updateValues: { name: string; role: TeamRole; email?: string;} = {
         name: detailName,
         role: detailRole,
       };
@@ -213,7 +215,7 @@ export default function TeamPage() {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-slate-500">Role</label>
-                    <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as 'Admin' | 'Technician')} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">
+                    <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as TeamRole)} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">
                       {roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                     </select>
                   </div>

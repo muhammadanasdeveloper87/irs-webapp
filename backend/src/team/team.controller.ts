@@ -21,40 +21,41 @@ import { TeamService } from './team.service';
 @ApiTags('Team Management')
 @ApiBearerAuth()
 @UseGuards(AccessTokenGuard, RolesGuard)
-@Roles(Role.ADMIN)
 @Controller('team')
 export class TeamController {
   constructor(@Inject(TeamService) private readonly teamService: TeamService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List Admin and Technician team members' })
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'List team members; Managers can read active technician options for job assignments' })
   list(@Query() query: Record<string, string | undefined>) {
     return this.teamService.list(query);
   }
 
   @Post('invitations')
-  @ApiOperation({ summary: 'Create a secure team invitation link' })
-  invite(
-    @Body() body: Record<string, unknown>,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Create a secure team invitation link (Admin only)' })
+  invite(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) {
     return this.teamService.createInvitation(body, user);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update a team member profile' })
-  update(@Param('id') id: string, @Body() body: Record<string, unknown>) {
-    return this.teamService.update(id, body);
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update a team member profile (Admin only)' })
+  update(@Param('id') id: string, @Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) {
+    return this.teamService.update(id, body, user);
   }
 
   @Patch(':id/deactivate')
-  @ApiOperation({ summary: 'Deactivate a team member and revoke their sessions' })
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Deactivate a team member and revoke their sessions (Admin only)' })
   deactivate(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.teamService.deactivate(id, user);
   }
 
   @Patch(':id/activate')
-  @ApiOperation({ summary: 'Reactivate a team member' })
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Reactivate a team member (Admin only)' })
   activate(@Param('id') id: string) {
     return this.teamService.activate(id);
   }
