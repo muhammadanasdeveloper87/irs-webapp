@@ -461,14 +461,45 @@ export class CoreJobsService {
       throw new BadRequestException('An HVAC PM must be linked to one active HVAC unit.');
     }
 
-    const reporterFirstName = type === JobType.LEAK ? this.text(body.reporterFirstName, 'Reporter first name', 80, true) : '';
-    const reporterLastName = type === JobType.LEAK ? this.text(body.reporterLastName, 'Reporter last name', 80, true) : '';
-    const reporterPhone = type === JobType.LEAK ? this.text(body.reporterPhone, 'Reporter phone', 40, true) : '';
-    const reporterEmail = type === JobType.LEAK ? this.text(body.reporterEmail, 'Reporter email', 254, true).toLowerCase() : '';
+    let reporterFirstName = '';
+    let reporterLastName = '';
+    let reporterPhone = '';
+    let reporterEmail = '';
+
     if (type === JobType.LEAK) {
+      if (actor.role === Role.ADMIN) {
+        // Admin-created leaks take contact details from the authenticated
+        // Admin's database profile. Never trust hidden/client-supplied fields.
+        const adminProfile = await this.prisma.user.findUnique({
+          where: { id: actor.id },
+          select: {
+            firstName: true,
+            lastName: true,
+            phone: true,
+            email: true,
+            username: true,
+          },
+        });
+        if (!adminProfile) throw new NotFoundException('The signed-in Admin profile could not be found.');
+
+        reporterFirstName = this.text(adminProfile.firstName, 'Admin profile first name', 80, true);
+        reporterLastName = this.text(adminProfile.lastName, 'Admin profile last name', 80, true);
+        reporterPhone = this.text(adminProfile.phone, 'Admin profile phone', 40, true);
+        reporterEmail = this.text(adminProfile.email || adminProfile.username, 'Admin profile email', 254, true).toLowerCase();
+      } else {
+        reporterFirstName = this.text(body.reporterFirstName, 'Reporter first name', 80, true);
+        reporterLastName = this.text(body.reporterLastName, 'Reporter last name', 80, true);
+        reporterPhone = this.text(body.reporterPhone, 'Reporter phone', 40, true);
+        reporterEmail = this.text(body.reporterEmail, 'Reporter email', 254, true).toLowerCase();
+      }
+
       const digits = reporterPhone.replace(/\D/g, '').length;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail)) throw new BadRequestException('Enter a valid reporter email address.');
-      if (digits < 10 || digits > 15) throw new BadRequestException('Enter a valid reporter phone number.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail)) {
+        throw new BadRequestException('Enter a valid reporter email address. Check the Admin profile if you are creating this leak as Admin.');
+      }
+      if (digits < 10 || digits > 15) {
+        throw new BadRequestException('Enter a valid reporter phone number. Check the Admin profile if you are creating this leak as Admin.');
+      }
     }
 
     const now = new Date();

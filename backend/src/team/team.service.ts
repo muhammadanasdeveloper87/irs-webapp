@@ -18,6 +18,9 @@ const teamUserSelect = {
   username: true,
   email: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
   role: true,
   skills: true,
   availabilityStatus: true,
@@ -97,6 +100,9 @@ export class TeamService {
     return {
       id: user.id,
       name: user.name,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
+      phone: user.phone ?? '',
       email: user.email ?? '',
       role: this.roleLabel(user.role),
       jobs: this.isLeadership(user.role) ? '—' : openJobCount,
@@ -239,6 +245,9 @@ export class TeamService {
     if (!invitation) throw new NotFoundException('This invitation is invalid, expired, or already accepted.');
 
     const passwordHash = await hashPassword(password);
+    const invitationNameParts = invitation.name.trim().split(/\s+/).filter(Boolean);
+    const firstName = invitationNameParts[0] || invitation.name;
+    const lastName = invitationNameParts.slice(1).join(' ') || null;
     await this.prisma.$transaction(async (tx) => {
       const duplicate = await tx.user.findFirst({
         where: { OR: [{ email: invitation.email }, { username: invitation.email }] },
@@ -258,6 +267,8 @@ export class TeamService {
           email: invitation.email,
           passwordHash,
           name: invitation.name,
+          firstName,
+          lastName,
           role: invitation.role,
           skills: this.isLeadership(invitation.role) ? 'All' : 'Roofing',
           availabilityStatus: 'On duty',
@@ -276,7 +287,34 @@ export class TeamService {
     if (!existing) throw new NotFoundException('Team member not found.');
 
     const data: Prisma.UserUncheckedUpdateInput = {};
-    if ('name' in body) data.name = this.requiredText(body.name, 'Full name', 160);
+    if ('firstName' in body || 'lastName' in body) {
+      const fallbackParts = existing.name.trim().split(/\s+/).filter(Boolean);
+      const existingFirstName = existing.firstName || fallbackParts[0] || '';
+      const existingLastName = existing.lastName || fallbackParts.slice(1).join(' ');
+      const firstName = 'firstName' in body
+        ? this.requiredText(body.firstName, 'First name', 80)
+        : this.requiredText(existingFirstName, 'First name', 80);
+      const lastName = 'lastName' in body
+        ? this.requiredText(body.lastName, 'Last name', 80)
+        : this.requiredText(existingLastName, 'Last name', 80);
+      data.firstName = firstName;
+      data.lastName = lastName;
+      data.name = `${firstName} ${lastName}`.trim();
+    } else if ('name' in body) {
+      const fullName = this.requiredText(body.name, 'Full name', 160);
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      data.name = fullName;
+      data.firstName = parts[0] || null;
+      data.lastName = parts.slice(1).join(' ') || null;
+    }
+    if ('phone' in body) {
+      const phone = this.optionalText(body.phone, 'Phone', 40);
+      if (phone) {
+        const digits = phone.replace(/\D/g, '').length;
+        if (digits < 10 || digits > 15) throw new BadRequestException('Enter a valid phone number.');
+      }
+      data.phone = phone;
+    }
     if ('email' in body) {
       const email = this.normalizeEmail(body.email);
       const duplicate = await this.prisma.user.findFirst({

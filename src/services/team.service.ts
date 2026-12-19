@@ -31,7 +31,7 @@ export const teamApi = {
     return response.data;
   },
 
-  async update(id: string, values: Pick<AddMemberInputs, 'name' | 'role'> & { email?: string }): Promise<TeamMemberItem> {
+  async update(id: string, values: Pick<TeamMemberItem, 'firstName' | 'lastName' | 'phone' | 'role'> & { email?: string }): Promise<TeamMemberItem> {
     const response = await apiClient.patch<TeamMemberItem>(`/team/${encodeURIComponent(id)}`, values);
     return response.data;
   },

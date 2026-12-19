@@ -22,6 +22,9 @@ export interface TeamWorkload {
 export interface TeamMemberItem {
   id: string;
   name: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
   email: string;
   role: TeamRole;
   jobs: number | string;

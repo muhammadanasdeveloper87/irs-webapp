@@ -103,6 +103,7 @@ export default function JobsForm({
   const [loadedHvacUnitOptions, setLoadedHvacUnitOptions] = useState<JobHvacUnitOption[]>([]);
   const [loadedTeamOptions, setLoadedTeamOptions] = useState<JobTechnicianOption[]>([]);
   const [userRole, setUserRole] = useState<'Admin' | 'Manager' | 'Worker' | null>(null);
+  const [sessionLoaded, setSessionLoaded] = useState(false);
   const buildingOptions = suppliedBuildingOptions ?? loadedBuildingOptions;
   const clientOptions = suppliedClientOptions ?? loadedClientOptions;
   const roofSectionOptions = suppliedRoofSectionOptions ?? loadedRoofSectionOptions;
@@ -151,6 +152,8 @@ export default function JobsForm({
       setUserRole(currentRole === 'Admin' || currentRole === 'Manager' || currentRole === 'Worker' ? currentRole : null);
     } catch {
       setUserRole(null);
+    } finally {
+      setSessionLoaded(true);
     }
   }, []);
 
@@ -234,10 +237,10 @@ export default function JobsForm({
       assignedUserIds: isCustom && form.assignmentMode === 'SELECTED_WORKERS' ? form.assignedUserIds : undefined,
       roofSectionId: form.roofSectionId || undefined,
       hvacUnitId: form.hvacUnitId || undefined,
-      reporterFirstName: form.reporterFirstName.trim() || undefined,
-      reporterLastName: form.reporterLastName.trim() || undefined,
-      reporterPhone: form.reporterPhone.trim() || undefined,
-      reporterEmail: form.reporterEmail.trim() || undefined,
+      reporterFirstName: userRole === 'Admin' ? undefined : form.reporterFirstName.trim() || undefined,
+      reporterLastName: userRole === 'Admin' ? undefined : form.reporterLastName.trim() || undefined,
+      reporterPhone: userRole === 'Admin' ? undefined : form.reporterPhone.trim() || undefined,
+      reporterEmail: userRole === 'Admin' ? undefined : form.reporterEmail.trim() || undefined,
       severity: form.severity || undefined,
       weather: form.weather.trim() || undefined,
     };
@@ -349,16 +352,27 @@ export default function JobsForm({
       )}
 
       {isLeak && (
-        <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
-          <p className="text-sm font-semibold text-slate-700">Reporter contact details</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <InputFields label="First name *" fieldName="reporterFirstName" control={control} rules={{ required: 'Reporter first name is required' }} placeholder="First name" disabled={submitting} />
-            <InputFields label="Last name *" fieldName="reporterLastName" control={control} rules={{ required: 'Reporter last name is required' }} placeholder="Last name" disabled={submitting} />
-            <InputFields label="Phone *" fieldName="reporterPhone" control={control} rules={{ required: 'Reporter phone is required', pattern: { value: /^\+?[\d\s().-]+$/, message: 'Enter a valid phone number' } }} placeholder="Phone number" disabled={submitting} />
-            <InputFields label="Email *" fieldName="reporterEmail" type="email" control={control} rules={{ required: 'Reporter email is required', pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' } }} placeholder="Email address" disabled={submitting} />
-          </div>
+        <>
+          {!sessionLoaded ? (
+            <p className="text-xs text-slate-500">Loading signed-in profile…</p>
+          ) : userRole === 'Admin' ? (
+            <div className="rounded-2xl border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800">
+              Reporter contact details will be recorded automatically from your Admin profile.
+              <span className="mt-1 block text-xs text-sky-700">Manage your name, email and phone in Team → open your Admin profile.</span>
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+              <p className="text-sm font-semibold text-slate-700">Reporter contact details</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <InputFields label="First name *" fieldName="reporterFirstName" control={control} rules={{ required: 'Reporter first name is required' }} placeholder="First name" disabled={submitting} />
+                <InputFields label="Last name *" fieldName="reporterLastName" control={control} rules={{ required: 'Reporter last name is required' }} placeholder="Last name" disabled={submitting} />
+                <InputFields label="Phone *" fieldName="reporterPhone" control={control} rules={{ required: 'Reporter phone is required', pattern: { value: /^\+?[\d\s().-]+$/, message: 'Enter a valid phone number' } }} placeholder="Phone number" disabled={submitting} />
+                <InputFields label="Email *" fieldName="reporterEmail" type="email" control={control} rules={{ required: 'Reporter email is required', pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' } }} placeholder="Email address" disabled={submitting} />
+              </div>
+            </div>
+          )}
           <SelectFields label="Severity" fieldName="severity" control={control} placeholder="Select severity" options={severityOptions} disabled={submitting} />
-        </div>
+        </>
       )}
       {isRoofingPm && <InputFields label="Weather" fieldName="weather" control={control} placeholder="e.g. Clear, 72°F" disabled={submitting} />}
 
@@ -390,7 +404,7 @@ export default function JobsForm({
       )}
       <ButtonContainer>
         <ActionButton label="Cancel" variant="secondary" onClick={() => setCreateOpen(false)} disabled={submitting} />
-        <ActionButton label="Create Job" type="submit" isLoading={submitting} />
+        <ActionButton label="Create Job" type="submit" isLoading={submitting} disabled={!sessionLoaded} />
       </ButtonContainer>
     </form>
   );
