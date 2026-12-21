@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   HiOutlineUserGroup,
   HiOutlineBriefcase,
@@ -17,42 +16,161 @@ import ActionButton from "@/components/actionButton";
 import ModalButton from "@/components/modalButton/modalButton";
 import JobsForm from "@/components/form-components/JobsForm";
 import Badge from "@/components/Badge";
-import { Avatar } from "@/components/Avatar";
 import { useJobs } from "@/context/JobsContext";
 import { TbClipboardText } from "react-icons/tb";
-
+import { dashboardApi, getApiErrorMessage, type DashboardSummary } from "@/services/dashboard.service";
 import type { JobType } from "@/services/jobs.service";
+import { AUTH_SESSION_KEY, parseSessionUser } from "@/utils/authSession";
 
 type QuickCreateType = JobType | "Custom";
 
+const avatarColors = ["brand", "violet", "amber", "emerald", "rose"] as const;
+
+function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function initialsFor(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function formatActivityTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const elapsed = Math.max(0, Date.now() - date.getTime());
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export default function DashboardPage() {
-  const router = useRouter();
   const { jobs, setJobs, showNotification } = useJobs();
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<JobType | undefined>(undefined);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [userName, setUserName] = useState("");
 
-  // Single place that opens/closes the modal. Closing also clears the selected
-  // type, so the header "Quick create" button opens the form with the type tabs.
+  const loadSummary = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const result = await dashboardApi.getSummary();
+      setSummary(result);
+    } catch (requestError) {
+      setSummary(null);
+      setError(getApiErrorMessage(requestError));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const sessionUser = parseSessionUser(window.sessionStorage.getItem(AUTH_SESSION_KEY));
+      if (sessionUser?.name) setUserName(sessionUser.name);
+    } catch {
+      // The authenticated API response still supplies the display name.
+    }
+    void loadSummary();
+  }, [loadSummary]);
+
+  // Closing Quick Create triggers a quiet refresh. JobsForm closes the modal
+  // only after jobsApi.create succeeds (or when the user cancels), so a newly
+  // created job is included without relying on mock JobsContext metrics.
   const handleModalOpenChange = (open: boolean) => {
     setCreateOpen(open);
-    if (!open) setSelectedType(undefined);
+    if (!open) {
+      setSelectedType(undefined);
+      void loadSummary(true);
+    }
   };
 
   const openWithType = (type: QuickCreateType) => {
-  setSelectedType(type === "Custom" ? undefined : type);
-  setCreateOpen(true);
-};
+    setSelectedType(type === "Custom" ? undefined : type);
+    setCreateOpen(true);
+  };
+
+  const now = new Date();
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).format(now);
+  const displayName = userName || summary?.user.name || "Admin";
+
+  if (loading && !summary) {
+    return (
+      <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6" role="status">
+        <div className="h-14 w-72 rounded-2xl bg-slate-100 animate-pulse" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="h-36 rounded-2xl bg-white border border-slate-100 animate-pulse" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="h-80 rounded-2xl bg-white border border-slate-100 animate-pulse lg:col-span-8" />
+          <div className="h-80 rounded-2xl bg-white border border-slate-100 animate-pulse lg:col-span-4" />
+        </div>
+        <p className="text-sm text-slate-500">Loading live dashboard data…</p>
+      </div>
+    );
+  }
+
+  if (!summary) {
+    return (
+      <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8">
+        <Card padding="p-8" className="text-center">
+          <h1 className="text-xl font-bold text-slate-900">Dashboard data unavailable</h1>
+          <p className="mt-2 text-sm text-slate-500">{error || "The dashboard summary could not be loaded."}</p>
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => void loadSummary()}
+              className="rounded-xl bg-[#0ea5e9] px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600"
+            >
+              Retry
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const maxBarValue = Math.max(
+    1,
+    ...summary.weeklyJobs.map((day) => Math.max(day.created, day.completed)),
+  );
+  const todayKey = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="mx-auto min-w-0 max-w-[1400px] p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Dashboard
-          </h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Dashboard</h1>
           <p className="mt-1 text-sm text-slate-500 font-medium">
-            Good morning, Mikey · Thursday, Nov 12
+            {greetingFor(now)}, {displayName} · {dateLabel}
           </p>
         </div>
 
@@ -79,34 +197,30 @@ export default function DashboardPage() {
         </ModalButton>
       </div>
 
-      {/* 4 Stat Cards */}
+      {error && (
+        <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 sm:flex-row sm:items-center sm:justify-between">
+          <span>Dashboard refresh failed: {error}</span>
+          <button type="button" onClick={() => void loadSummary(true)} className="font-semibold underline">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Live KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {/* All clients */}
         <Card padding="p-5" className="hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-4">
             <div className="size-10 rounded-2xl bg-sky-50 text-[#0ea5e9] flex items-center justify-center">
               <HiOutlineUserGroup className="size-5" />
             </div>
-            <span className="text-sm font-semibold text-slate-600">All clients</span>
+            <span className="text-sm font-semibold text-slate-600">Active clients</span>
           </div>
-          <div className="flex items-baseline gap-3 mb-4">
-            <span className="text-3xl font-extrabold text-slate-900">22</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-              +2 this month
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-slate-500 font-medium">
-              <span>Goal · 25 clients</span>
-              <span className="font-bold text-slate-700">88%</span>
-            </div>
-            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-[#0ea5e9] rounded-full" style={{ width: "88%" }} />
-            </div>
-          </div>
+          <div className="text-3xl font-extrabold text-slate-900 tabular-nums">{summary.clients.activeCount}</div>
+          <p className="mt-2 text-xs font-medium text-slate-500">
+            {summary.clients.newThisMonth} new this month
+          </p>
         </Card>
 
-        {/* Open jobs */}
         <Card padding="p-5" className="hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-4">
             <div className="size-10 rounded-2xl bg-sky-50 text-[#0ea5e9] flex items-center justify-center">
@@ -114,24 +228,10 @@ export default function DashboardPage() {
             </div>
             <span className="text-sm font-semibold text-slate-600">Open jobs</span>
           </div>
-          <div className="flex items-baseline gap-3 mb-4">
-            <span className="text-3xl font-extrabold text-slate-900">48</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">
-              12 due today
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-slate-500 font-medium">
-              <span>Due today</span>
-              <span className="font-bold text-slate-700">25%</span>
-            </div>
-            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-[#0ea5e9] rounded-full" style={{ width: "25%" }} />
-            </div>
-          </div>
+          <div className="text-3xl font-extrabold text-slate-900 tabular-nums">{summary.jobs.openCount}</div>
+          <p className="mt-2 text-xs font-medium text-slate-500">Non-archived jobs not marked completed</p>
         </Card>
 
-        {/* Needs approval */}
         <Card padding="p-5" className="hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-4">
             <div className="size-10 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center">
@@ -139,24 +239,14 @@ export default function DashboardPage() {
             </div>
             <span className="text-sm font-semibold text-slate-600">Needs approval</span>
           </div>
-          <div className="flex items-baseline gap-3 mb-4">
-            <span className="text-3xl font-extrabold text-slate-900">3</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600">
-              Oldest 2 days
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-slate-500 font-medium">
-              <span>Oldest vs 3–day SLA</span>
-              <span className="font-bold text-slate-700">67%</span>
-            </div>
-            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-rose-500 rounded-full" style={{ width: "67%" }} />
-            </div>
-          </div>
+          <div className="text-3xl font-extrabold text-slate-900 tabular-nums">{summary.approvals.count}</div>
+          <p className="mt-2 text-xs font-medium text-slate-500">
+            {summary.approvals.oldestWaiting
+              ? `Oldest waiting ${summary.approvals.oldestWaiting.label}`
+              : "No pending approvals"}
+          </p>
         </Card>
 
-        {/* Completed this week */}
         <Card padding="p-5" className="hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-4">
             <div className="size-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -164,44 +254,27 @@ export default function DashboardPage() {
             </div>
             <span className="text-sm font-semibold text-slate-600">Completed this week</span>
           </div>
-          <div className="flex items-baseline gap-3 mb-4">
-            <span className="text-3xl font-extrabold text-slate-900">31</span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-              +18% vs last week
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-slate-500 font-medium">
-              <span>Weekly goal · 40 jobs</span>
-              <span className="font-bold text-slate-700">78%</span>
-            </div>
-            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 rounded-full" style={{ width: "78%" }} />
-            </div>
-          </div>
+          <div className="text-3xl font-extrabold text-slate-900 tabular-nums">{summary.jobs.completedThisWeek}</div>
+          <p className="mt-2 text-xs font-medium text-slate-500">From Monday through Sunday (UTC)</p>
         </Card>
       </div>
 
-      {/* Middle Row: Charts & Lists */}
+      {/* Charts and live lists */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column (Jobs this week + Recent activity) */}
         <div className="space-y-6 lg:col-span-7 xl:col-span-8">
-          {/* Jobs this week Chart Card */}
+          {/* Jobs this week */}
           <Card padding="p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Jobs this week</h2>
-                <p className="text-xs text-slate-500 font-medium">Created vs completed</p>
+                <p className="text-xs text-slate-500 font-medium">Created vs completed · Monday to Sunday</p>
               </div>
-
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[#0ea5e9]" />
-                  Created
+                  <span className="size-2 rounded-full bg-[#0ea5e9]" /> Created
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[#0d1726]" />
-                  Completed
+                  <span className="size-2 rounded-full bg-[#0d1726]" /> Completed
                 </span>
                 <div className="inline-flex items-center gap-1.5 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 bg-white">
                   <HiOutlineCalendar className="size-3.5 text-slate-400" />
@@ -212,176 +285,134 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-baseline gap-3 mb-6">
-              <span className="text-3xl font-extrabold text-slate-900">31</span>
-              <span className="text-sm font-semibold text-slate-600">completed</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-                +18%
-              </span>
+              <span className="text-3xl font-extrabold text-slate-900 tabular-nums">{summary.jobs.completedThisWeek}</span>
+              <span className="text-sm font-semibold text-slate-600">completed this week</span>
+              {refreshing && <span className="text-xs text-slate-400">Refreshing…</span>}
             </div>
 
-            {/* Custom Bar Chart matching Screenshot 31 */}
             <div className="grid grid-cols-7 gap-2 sm:gap-4 h-52 items-end pt-8 pb-2">
-              {[
-                { day: "Mon", created: 35, completed: 25 },
-                { day: "Tue", created: 55, completed: 35 },
-                { day: "Wed", created: 30, completed: 38 },
-                { day: "Thu", created: 75, completed: 48, active: true, label: "12 · 7" },
-                { day: "Fri", created: 48, completed: 42 },
-                { day: "Sat", created: 20, completed: 15 },
-                { day: "Sun", created: 15, completed: 8 },
-              ].map((bar, i) => (
+              {summary.weeklyJobs.map((bar) => (
                 <div
-                  key={i}
-                  className={`flex flex-col items-center justify-end h-full gap-2 relative rounded-2xl p-1.5 transition-colors ${bar.active ? "bg-slate-50/90" : ""
-                    }`}
+                  key={bar.date}
+                  className={`flex flex-col items-center justify-end h-full gap-2 relative rounded-2xl p-1.5 transition-colors ${bar.date === todayKey ? "bg-slate-50/90" : ""}`}
+                  title={`${bar.label}: ${bar.created} created, ${bar.completed} completed`}
                 >
-                  {bar.label && (
-                    <div className="absolute -top-3 px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold shadow-md whitespace-nowrap">
-                      {bar.label}
-                    </div>
-                  )}
                   <div className="w-full flex items-end justify-center gap-1.5 h-36">
                     <div
                       className="w-3 sm:w-4 bg-[#0ea5e9] rounded-full transition-all duration-300"
-                      style={{ height: `${bar.created}%` }}
+                      style={{ height: `${bar.created === 0 ? 0 : Math.max(2, (bar.created / maxBarValue) * 100)}%` }}
                     />
                     <div
                       className="w-3 sm:w-4 bg-[#0d1726] rounded-full transition-all duration-300"
-                      style={{ height: `${bar.completed}%` }}
+                      style={{ height: `${bar.completed === 0 ? 0 : Math.max(2, (bar.completed / maxBarValue) * 100)}%` }}
                     />
                   </div>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {bar.day}
-                  </span>
+                  <span className="text-xs font-semibold text-slate-500">{bar.label}</span>
+                  <span className="text-[10px] text-slate-400 tabular-nums">{bar.created} / {bar.completed}</span>
                 </div>
               ))}
             </div>
           </Card>
 
-          {/* Recent activity Card */}
+          {/* Recent activity */}
           <Card padding="p-6">
             <h2 className="text-base font-bold text-slate-900 mb-4">Recent activity</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    <th className="py-3 px-2">RECENT ACTIVITY</th>
-                    <th className="py-3 px-2">JOB</th>
-                    <th className="py-3 px-2 text-right">WHEN</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  <tr className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-2 text-slate-800">
-                      Dana Kim moved <Link href="/jobs/L-00147" className="font-semibold text-slate-900 hover:text-[#0ea5e9]">L-00147</Link> to In Progress
-                    </td>
-                    <td className="py-3.5 px-2">
-                      <Badge variant="type">Leak</Badge>
-                    </td>
-                    <td className="py-3.5 px-2 text-right text-xs text-slate-500">
-                      11:20 AM
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-2 text-slate-800">
-                      Jordan Ruiz started <Link href="/jobs/RPM-00112" className="font-semibold text-slate-900 hover:text-[#0ea5e9]">RPM-00112</Link>
-                    </td>
-                    <td className="py-3.5 px-2">
-                      <Badge variant="type">Roofing PM</Badge>
-                    </td>
-                    <td className="py-3.5 px-2 text-right text-xs text-slate-500">
-                      9:40 AM
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-2 text-slate-800">
-                      Alex Morgan completed <Link href="/jobs/HPM-00089" className="font-semibold text-slate-900 hover:text-[#0ea5e9]">HPM-00089</Link>
-                    </td>
-                    <td className="py-3.5 px-2">
-                      <Badge variant="type">HVAC PM</Badge>
-                    </td>
-                    <td className="py-3.5 px-2 text-right text-xs text-slate-500">
-                      Yesterday
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3.5 px-2 text-slate-800">
-                      Maria Lopez reported <Link href="/jobs/L-00152" className="font-semibold text-slate-900 hover:text-[#0ea5e9]">L-00152</Link>
-                    </td>
-                    <td className="py-3.5 px-2">
-                      <Badge variant="type">Leak</Badge>
-                    </td>
-                    <td className="py-3.5 px-2 text-right text-xs text-slate-500">
-                      Yesterday
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            {summary.recentActivity.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                No job activity has been recorded yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-2">Recent activity</th>
+                      <th className="py-3 px-2">Job</th>
+                      <th className="py-3 px-2 text-right">When</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-medium">
+                    {summary.recentActivity.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-3.5 px-2 text-slate-800">
+                          <span className="font-semibold text-slate-900">{item.author}</span>
+                          <span className="text-slate-600"> · {item.description}</span>
+                        </td>
+                        <td className="py-3.5 px-2">
+                          <div className="flex flex-col items-start gap-1">
+                            <Link href={`/jobs/${encodeURIComponent(item.reference)}`} className="font-semibold text-slate-900 hover:text-[#0ea5e9]">
+                              {item.reference}
+                            </Link>
+                            <Badge variant="type">{item.type}</Badge>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-2 text-right text-xs text-slate-500 whitespace-nowrap">
+                          {formatActivityTime(item.timestamp)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
         </div>
 
-        {/* Right Column (Needs approval + Quick create tiles) */}
         <div className="space-y-6 lg:col-span-5 xl:col-span-4">
-          {/* Needs approval Card */}
+          {/* Needs approval */}
           <Card padding="p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-slate-900">Needs approval</h2>
-              <Link
-                href="/jobs"
-                className="text-xs font-semibold text-[#0ea5e9] hover:underline"
-              >
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Needs approval</h2>
+                <p className="mt-1 text-xs text-slate-500">{summary.approvals.count} pending records</p>
+              </div>
+              <Link href="/approvals" className="text-xs font-semibold text-[#0ea5e9] hover:underline">
                 View all
               </Link>
             </div>
 
-            <div className="space-y-3">
-              {[
-                { ref: "L-00139", type: "Leak", desc: "Dana flagged: ceiling joists rotted", time: "2 days" },
-                { ref: "RPM-00098", type: "Roofing PM", desc: "Membrane blistering across section", time: "6 hr" },
-                { ref: "L-00151", type: "Leak", desc: "Additional drain repair needed", time: "1 hr" },
-                { ref: "L-00151", type: "Leak", desc: "Additional drain repair needed", time: "1 hr" },
-                { ref: "L-00151", type: "Leak", desc: "Additional drain repair needed", time: "1 hr" },
-              ].map((item, idx) => (
-                <Link
-                  key={idx}
-                  href={`/jobs/${item.ref}`}
-                  className="block rounded-2xl bg-slate-50/80 hover:bg-slate-100/80 p-3.5 transition-colors border border-slate-100"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-xs text-slate-900">
-                        {item.ref} · {item.type}
+            {summary.approvals.items.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                No jobs are waiting for approval.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {summary.approvals.items.map((item) => (
+                  <Link
+                    key={item.reference}
+                    href={`/jobs/${encodeURIComponent(item.reference)}`}
+                    className="block rounded-2xl bg-slate-50/80 hover:bg-slate-100/80 p-3.5 transition-colors border border-slate-100"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-xs text-slate-900">
+                          {item.reference} · {item.type}
+                        </span>
+                        <p className="mt-1 text-xs text-slate-500 font-medium line-clamp-2">{item.description}</p>
+                      </div>
+                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600">
+                        {item.waitingLabel}
                       </span>
-                      <p className="mt-1 text-xs text-slate-500 font-medium">
-                        {item.desc}
-                      </p>
                     </div>
-                    <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600">
-                      {item.time}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </Card>
 
-          {/* Quick Create Card with 4 tap tiles */}
+          {/* Quick create */}
           <Card padding="p-6">
             <h2 className="text-base font-bold text-slate-900 mb-1">Quick create</h2>
-            <p className="text-xs text-slate-500 font-medium mb-4">
-              Start a new job in one tap
-            </p>
-
+            <p className="text-xs text-slate-500 font-medium mb-4">Start a new job in one tap</p>
             <div className="grid grid-cols-2 gap-3">
               {[
                 { label: "Leak", icon: <IoWaterOutline className="size-5 text-[#0ea5e9]" />, type: "Leak" as const, bg: "bg-sky-50/70 hover:bg-sky-100/70" },
                 { label: "Roofing PM", icon: <IoHomeOutline className="size-5 text-[#0ea5e9]" />, type: "Roofing PM" as const, bg: "bg-sky-50/70 hover:bg-sky-100/70" },
                 { label: "HVAC PM", icon: <IoSnowOutline className="size-5 text-[#0ea5e9]" />, type: "HVAC PM" as const, bg: "bg-sky-50/70 hover:bg-sky-100/70" },
                 { label: "Custom", icon: <IoConstructOutline className="size-5 text-slate-600" />, type: "Custom" as const, bg: "bg-slate-100/70 hover:bg-slate-200/70" },
-              ].map((tile, i) => (
+              ].map((tile) => (
                 <button
-                  key={i}
+                  key={tile.label}
                   type="button"
                   onClick={() => openWithType(tile.type)}
                   className={`flex items-center gap-3 p-4 rounded-2xl font-bold text-sm text-slate-800 transition-colors cursor-pointer text-left ${tile.bg}`}
@@ -395,79 +426,51 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Row: Team Workload Card */}
+      {/* Live technician workload */}
       <Card padding="p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
           <div>
             <h2 className="text-base font-bold text-slate-900">Team workload</h2>
-            <p className="text-xs text-slate-500 font-medium">14 active jobs across 3 members</p>
+            <p className="text-xs text-slate-500 font-medium">
+              Active technicians and their directly assigned open jobs
+            </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200/60 self-start sm:self-auto">
-            <span>📈</span> Capacity 8 jobs each
+            {summary.technicians.length} active technicians
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {/* Alex Morgan */}
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Avatar name="Alex Morgan" initials="AM" color="brand" />
-              <div>
-                <h4 className="font-bold text-sm text-slate-900 leading-tight">Alex Morgan</h4>
-                <p className="text-xs text-slate-500">6 of 8 jobs</p>
+        {summary.technicians.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+            No active technicians are currently registered.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {summary.technicians.map((technician, index) => (
+              <div key={technician.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className={`size-10 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
+                    avatarColors[index % avatarColors.length] === "brand" ? "bg-sky-100 text-sky-700" :
+                    avatarColors[index % avatarColors.length] === "violet" ? "bg-violet-100 text-violet-700" :
+                    avatarColors[index % avatarColors.length] === "amber" ? "bg-amber-100 text-amber-700" :
+                    avatarColors[index % avatarColors.length] === "emerald" ? "bg-emerald-100 text-emerald-700" :
+                    "bg-rose-100 text-rose-700"
+                  }`}>
+                    {initialsFor(technician.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="truncate font-bold text-sm text-slate-900">{technician.name}</h4>
+                    <p className="text-xs text-slate-500">Direct assignments</p>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className="block text-2xl font-extrabold text-slate-900 tabular-nums">{technician.activeJobCount}</span>
+                  <span className="text-[11px] font-medium text-slate-500">active jobs</span>
+                </div>
               </div>
-            </div>
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-slate-500 font-medium">
-                <span>Workload</span>
-                <span className="font-bold text-slate-700">75%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                <div className="h-full bg-[#0ea5e9] rounded-full" style={{ width: "75%" }} />
-              </div>
-            </div>
+            ))}
           </div>
-
-          {/* Dana Kim */}
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Avatar name="Dana Kim" initials="DK" color="violet" />
-              <div>
-                <h4 className="font-bold text-sm text-slate-900 leading-tight">Dana Kim</h4>
-                <p className="text-xs text-slate-500">5 of 8 jobs</p>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-slate-500 font-medium">
-                <span>Workload</span>
-                <span className="font-bold text-slate-700">63%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                <div className="h-full bg-[#6D4AE8] rounded-full" style={{ width: "63%" }} />
-              </div>
-            </div>
-          </div>
-
-          {/* Jordan Ruiz */}
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Avatar name="Jordan Ruiz" initials="JR" color="amber" />
-              <div>
-                <h4 className="font-bold text-sm text-slate-900 leading-tight">Jordan Ruiz</h4>
-                <p className="text-xs text-slate-500">3 of 8 jobs</p>
-              </div>
-            </div>
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-slate-500 font-medium">
-                <span>Workload</span>
-                <span className="font-bold text-slate-700">38%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                <div className="h-full bg-[#FF7A59] rounded-full" style={{ width: "38%" }} />
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
       </Card>
     </div>
   );
