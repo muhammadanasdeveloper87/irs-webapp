@@ -1,0 +1,39 @@
+{
+  "package": "IRS V1 Phase 1 - Core Jobs Architecture",
+  "repository": "muhammadanasdeveloper87/irs-webapp",
+  "branch": "development",
+  "baseCommit": "7debc4a6fb451e6dafa42340f7327fceed79392e",
+  "apiRoute": "/api/v1/jobs",
+  "migration": "backend/prisma/migrations/20261217180000_core_jobs_architecture/migration.sql",
+  "installer": "node apply-phase1.cjs",
+  "coreRules": [
+    "New Leak, Roofing PM and HVAC PM jobs enter All Team",
+    "Custom Assignment references use CA-",
+    "Custom Assignment supports All Team or multiple active Technicians",
+    "Admin and Manager see all jobs; Worker sees All Team plus assigned jobs",
+    "Four statuses remain separate from the Admin-only archive flag",
+    "Assignment and status changes are independent and diary-audited",
+    "Completion records actor and timestamp; reopening clears current completion metadata",
+    "Leak original report fields/photos are Admin-correctable and otherwise locked",
+    "One Roofing PM per Roof Section is enforced in service validation and database uniqueness"
+  ],
+  "phasesNotIncluded": [
+    "Phase 2 Admin Dashboard redesign/live metrics",
+    "Client Portal and Custodian Portal",
+    "Team App iOS/Android",
+    "Push notifications, in-app notifications and Admin email delivery",
+    "Full Roofing PM checklist catalogue/UI",
+    "Full HVAC checklist rules and recurring visit generator"
+  ],
+  "validation": {
+    "typescriptSyntax": "passed (11 TypeScript/TSX files)",
+    "installerSyntax": "passed",
+    "installerIdempotencyFixture": "passed",
+    "zipIntegrity": "passed",
+    "prismaValidate": "not run",
+    "backendBuild": "not run",
+    "frontendBuild": "not run",
+    "databaseMigration": "not run",
+    "liveRoleTesting": "not run"
+  }
+}

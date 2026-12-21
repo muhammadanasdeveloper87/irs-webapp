@@ -16,12 +16,13 @@ import Badge from '@/components/Badge';
 import { useJobs } from '@/context/JobsContext';
 import cn from '@/components/cn';
 import { teamApi } from '@/services/team.service';
-import type { AddMemberInputs, TeamFilterInputs, TeamMemberItem } from '@/types/Team';
+import type { AddMemberInputs, TeamFilterInputs, TeamMemberItem, TeamRole } from '@/types/Team';
 import { getApiErrorMessage } from '@/services/auth.service';
 
 const ROWS_PER_PAGE = 5;
 const roleOptions = [
   { label: 'Technician', value: 'Technician' },
+  { label: 'Manager', value: 'Manager' },
   { label: 'Admin', value: 'Admin' },
 ];
 const statusOptions = [
@@ -55,9 +56,11 @@ export default function TeamPage() {
   const [page, setPage] = useState(0);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
-  const [detailName, setDetailName] = useState('');
+  const [detailFirstName, setDetailFirstName] = useState('');
+  const [detailLastName, setDetailLastName] = useState('');
+  const [detailPhone, setDetailPhone] = useState('');
   const [detailEmail, setDetailEmail] = useState('');
-  const [detailRole, setDetailRole] = useState<'Admin' | 'Technician'>('Technician');
+  const [detailRole, setDetailRole] = useState<TeamRole>('Technician');
 
   const filters = useForm<TeamFilterInputs>({ defaultValues: { role: '', status: '' } });
   const filterValues = useWatch({ control: filters.control });
@@ -96,7 +99,10 @@ export default function TeamPage() {
 
   const handleOpenDetail = (member: TeamMemberItem) => {
     setSelectedMemberId(member.id);
-    setDetailName(member.name);
+    const nameParts = member.name.trim().split(/\s+/).filter(Boolean);
+    setDetailFirstName(member.firstName || nameParts[0] || '');
+    setDetailLastName(member.lastName || nameParts.slice(1).join(' '));
+    setDetailPhone(member.phone || '');
     setDetailEmail(member.email);
     setDetailRole(member.role);
   };
@@ -139,14 +145,18 @@ export default function TeamPage() {
     if (!selectedMember) return;
     setSaving(true);
     try {
-      const updateValues: { name: string; role: 'Admin' | 'Technician'; email?: string } = {
-        name: detailName,
+      const updateValues: { firstName: string; lastName: string; phone: string; role: TeamRole; email?: string } = {
+        firstName: detailFirstName,
+        lastName: detailLastName,
+        phone: detailPhone,
         role: detailRole,
       };
       if (detailEmail.trim()) updateValues.email = detailEmail.trim();
       const updated = await teamApi.update(selectedMember.id, updateValues);
       setMembers((previous) => previous.map((member) => member.id === updated.id ? updated : member));
-      setDetailName(updated.name);
+      setDetailFirstName(updated.firstName);
+      setDetailLastName(updated.lastName);
+      setDetailPhone(updated.phone);
       setDetailEmail(updated.email);
       setDetailRole(updated.role);
       showNotification({ status: 'success', title: 'Member updated', message: `${updated.name}'s profile has been saved.` });
@@ -202,18 +212,26 @@ export default function TeamPage() {
             <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
               <h2 className="mb-4 text-base font-bold text-slate-900">Profile</h2>
               <div className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-500">Full name</label>
-                  <input type="text" value={detailName} onChange={(event) => setDetailName(event.target.value)} className="w-full rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none" />
-                </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-500">First name</label>
+                    <input type="text" value={detailFirstName} onChange={(event) => setDetailFirstName(event.target.value)} className="w-full rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-500">Last name</label>
+                    <input type="text" value={detailLastName} onChange={(event) => setDetailLastName(event.target.value)} className="w-full rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none" />
+                  </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-slate-500">Email</label>
                     <input type="email" value={detailEmail} onChange={(event) => setDetailEmail(event.target.value)} className="w-full rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none" />
                   </div>
                   <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-500">Phone</label>
+                    <input type="tel" value={detailPhone} onChange={(event) => setDetailPhone(event.target.value)} placeholder="e.g. +1 330 555 0123" className="w-full rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none" />
+                  </div>
+                  <div>
                     <label className="mb-1.5 block text-xs font-semibold text-slate-500">Role</label>
-                    <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as 'Admin' | 'Technician')} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">
+                    <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as TeamRole)} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">
                       {roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                     </select>
                   </div>

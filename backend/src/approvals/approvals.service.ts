@@ -29,6 +29,7 @@ const approvalJobInclude = {
       updatedAt: true,
     },
   },
+  customDetails: true,
 } satisfies Prisma.JobInclude;
 
 type ApprovalJob = Prisma.JobGetPayload<{ include: typeof approvalJobInclude }>;
@@ -79,15 +80,18 @@ export class ApprovalsService {
     const requestedAt = this.approvalRequestedAt(job);
     const waitingHours = Math.max(0, now.getTime() - requestedAt.getTime()) / 3_600_000;
     const colors = ['brand', 'violet', 'amber', 'emerald', 'rose'];
+    const location = job.building
+  ? (job.building.address
+      ? `${job.building.name} · ${job.building.address}`
+      : job.building.name)
+  : (job.customDetails?.title || job.projectName);
 
     return {
       id: job.id,
       reference: job.reference,
       type: TYPE_LABEL[job.type] || job.type,
-      location: job.building.address
-        ? `${job.building.name} · ${job.building.address}`
-        : job.building.name,
-      client: job.client.name,
+      location: location,
+      client: job.client?.name ?? '',
       status: STATUS_LABEL[job.status],
       timeBadge: this.formatWaitingDuration(requestedAt, now),
       timeBadgeVariant: waitingHours >= 24 ? 'rose' : 'amber',

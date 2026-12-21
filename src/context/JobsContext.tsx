@@ -1,33 +1,30 @@
-"use client";
+'use client';
 
-import React, { createContext, useContext, useMemo, useState } from "react";
-import { initialJobs, JobItem } from "@/utils/lists";
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import { initialJobs, JobItem } from '@/utils/lists';
 
 const typePrefix: Record<string, string> = {
-  Leak: "L",
-  "Roofing PM": "RPM",
-  "HVAC PM": "HPM",
-  Custom: "CUS",
+  Leak: 'L',
+  'Roofing PM': 'RPM',
+  'HVAC PM': 'HPM',
+  'Custom Assignment': 'CA',
 };
 
 const targets: Record<string, number> = {
   Leak: 21,
-  "Roofing PM": 14,
-  "HVAC PM": 9,
-  Custom: 4,
+  'Roofing PM': 14,
+  'HVAC PM': 9,
+  'Custom Assignment': 4,
 };
 
 export const mockJobs: JobItem[] = (() => {
-  const list = [...initialJobs];
+  const list = initialJobs.map((job) => job.type === 'Custom' ? { ...job, type: 'Custom Assignment', reference: job.reference.replace(/^CUS-/, 'CA-') } : job);
   for (const [type, total] of Object.entries(targets)) {
-    const seeds = initialJobs.filter((job) => job.type === type);
+    const seeds = list.filter((job) => job.type === type);
+    if (!seeds.length) continue;
     for (let i = seeds.length; i < total; i++) {
       const seed = seeds[i % seeds.length];
-      list.push({
-        ...seed,
-        reference: `${typePrefix[type]}-${String(i + 1).padStart(5, "0")}`,
-        updated: "Nov 1",
-      });
+      list.push({ ...seed, reference: `${typePrefix[type]}-${String(i + 1).padStart(5, '0')}`, updated: 'Nov 1' });
     }
   }
   return list;
@@ -38,17 +35,17 @@ export const jobMetadata = {
   countsByType: {
     All: 48,
     Leak: 21,
-    "Roofing PM": 14,
-    "HVAC PM": 9,
-    Custom: 4,
+    'Roofing PM': 14,
+    'HVAC PM': 9,
+    'Custom Assignment': 4,
   },
 };
 
-export const jobTypes = ["Leak", "Roofing PM", "HVAC PM", "Custom"] as const;
-export const jobStatuses = ["New", "In Progress", "Needs Approval", "Completed"] as const;
+export const jobTypes = ['Leak', 'Roofing PM', 'HVAC PM', 'Custom Assignment'] as const;
+export const jobStatuses = ['New', 'In Progress', 'Needs Approval', 'Completed'] as const;
 
 interface NotificationState {
-  status: "success" | "error" | "info" | "warning";
+  status: 'success' | 'error' | 'info' | 'warning';
   title: string;
   message: string;
 }
@@ -69,38 +66,17 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   const [notification, setNotification] = useState<NotificationState | null>(null);
 
   const updateJob = (reference: string, patch: Partial<JobItem>) => {
-    setJobs((prev) =>
-      prev.map((job) => (job.reference === reference ? { ...job, ...patch } : job))
-    );
+    setJobs((prev) => prev.map((job) => job.reference === reference ? { ...job, ...patch } : job));
   };
+  const showNotification = (n: NotificationState) => setNotification(n);
+  const hideNotification = () => setNotification(null);
 
-  const showNotification = (n: NotificationState) => {
-    setNotification(n);
-  };
-
-  const hideNotification = () => {
-    setNotification(null);
-  };
-
-  const value = useMemo(
-    () => ({
-      jobs,
-      setJobs,
-      updateJob,
-      notification,
-      showNotification,
-      hideNotification,
-    }),
-    [jobs, notification]
-  );
-
+  const value = useMemo(() => ({ jobs, setJobs, updateJob, notification, showNotification, hideNotification }), [jobs, notification]);
   return <JobsContext.Provider value={value}>{children}</JobsContext.Provider>;
 }
 
 export function useJobs() {
   const value = useContext(JobsContext);
-  if (!value) {
-    throw new Error("useJobs must be used inside JobsProvider");
-  }
+  if (!value) throw new Error('useJobs must be used inside JobsProvider');
   return value;
 }

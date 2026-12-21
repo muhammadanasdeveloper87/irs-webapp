@@ -10,7 +10,7 @@ import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
 import { createRefreshToken, hashPassword, hashRefreshToken } from '../auth/auth.crypto';
 
-type TeamRole = 'Admin' | 'Technician';
+type TeamRole = 'Admin' | 'Manager' | 'Technician';
 type AvailabilityStatus = 'On duty' | 'Off today';
 
 const teamUserSelect = {
@@ -18,12 +18,20 @@ const teamUserSelect = {
   username: true,
   email: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
   role: true,
   skills: true,
   availabilityStatus: true,
   disabledAt: true,
   createdAt: true,
   updatedAt: true,
+  jobAssignments: {
+    where: { job: { archivedAt: null } },
+    orderBy: { assignedAt: 'desc' },
+    include: { job: { select: { reference: true, type: true, status: true } } },
+  },
 } satisfies Prisma.UserSelect;
 
 @Injectable()
@@ -47,55 +55,74 @@ export class TeamService {
 
   private normalizeEmail(value: unknown): string {
     const email = this.requiredText(value, 'Email', 254).toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new BadRequestException('Enter a valid email address.');
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('Enter a valid email address.');
     return email;
   }
 
   private parseRole(value: unknown): Role {
     if (value === 'Admin' || value === Role.ADMIN) return Role.ADMIN;
+    if (value === 'Manager' || value === Role.MANAGER) return Role.MANAGER;
     if (value === 'Technician' || value === Role.WORKER) return Role.WORKER;
-    throw new BadRequestException('Role must be Admin or Technician.');
+    throw new BadRequestException('Role must be Admin, Manager, or Technician.');
   }
 
   private roleLabel(role: Role): TeamRole {
-    return role === Role.ADMIN ? 'Admin' : 'Technician';
+    if (role === Role.ADMIN) return 'Admin';
+    if (role === Role.MANAGER) return 'Manager';
+    return 'Technician';
+  }
+
+  private isLeadership(role: Role): boolean {
+    return role === Role.ADMIN || role === Role.MANAGER;
   }
 
   private serializeMember(user: Prisma.UserGetPayload<{ select: typeof teamUserSelect }>) {
     const isAdmin = user.role === Role.ADMIN;
+    const isManager = user.role === Role.MANAGER;
     const inactive = Boolean(user.disabledAt);
-    const availability = inactive ? 'Inactive' : isAdmin ? 'Admin' : user.availabilityStatus;
-    const workload = isAdmin
+    const openJobCount = user.jobAssignments.filter(({ job }) => job.status !== 'COMPLETED').length;
+    const capacityPercent = Math.min(100, Math.round((openJobCount / 8) * 100));
+    const availability = inactive ? 'Inactive' : isAdmin ? 'Admin' : isManager ? 'Manager' : user.availabilityStatus;
+    const workload = this.isLeadership(user.role)
       ? {
           text: 'Full Oversight',
           capacityText: 'Administrative Lead',
           percentage: 100,
-          note: 'Workload details will be available with Jobs integration.',
+          note: 'Managers and Admins can oversee every job.',
         }
       : {
-          text: '0 of 8 jobs',
-          capacityText: '0% of weekly capacity',
-          percentage: 0,
-          note: 'Job assignment details will be available with Jobs integration.',
+          text: `${openJobCount} of 8 jobs`,
+          capacityText: `${capacityPercent}% of weekly capacity`,
+          percentage: capacityPercent,
+          note: 'Based on active jobs directly assigned to this technician.',
         };
 
     return {
       id: user.id,
       name: user.name,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
+      phone: user.phone ?? '',
       email: user.email ?? '',
       role: this.roleLabel(user.role),
-      jobs: isAdmin ? '—' : 0,
-      capacity: isAdmin ? '—' : '0%',
-      skills: isAdmin ? 'All' : user.skills || 'Roofing',
+      jobs: this.isLeadership(user.role) ? '—' : openJobCount,
+      capacity: this.isLeadership(user.role) ? '—' : `${capacityPercent}%`,
+      skills: this.isLeadership(user.role) ? 'All' : user.skills || 'Roofing',
       status: availability,
       activeStatus: inactive ? 'Inactive' : 'Active',
       subtitle: `${this.roleLabel(user.role)} · ${user.email ?? user.username}`,
       workload,
-      // Jobs are still a mock-data module; keep these collections empty until Jobs is database-backed.
-      assignedJobs: [],
-      recentJobs: [],
+      assignedJobs: user.jobAssignments.map(({ job }) => ({
+        job: job.reference,
+        due: '—',
+        status: job.status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        priority: '—',
+      })),
+      recentJobs: user.jobAssignments.slice(0, 5).map(({ job }) => ({
+        reference: job.reference,
+        type: job.type === 'ROOFING_PM' ? 'Roofing PM' : job.type === 'HVAC_PM' ? 'HVAC PM' : job.type === 'CUSTOM' ? 'Custom Assignment' : 'Leak',
+        status: job.status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      })),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -103,7 +130,7 @@ export class TeamService {
 
   async list(query: Record<string, string | undefined>) {
     const where: Prisma.UserWhereInput = {
-      role: { in: [Role.ADMIN, Role.WORKER] },
+      role: { in: [Role.ADMIN, Role.MANAGER, Role.WORKER] },
     };
 
     const status = (query.status || 'all').toLowerCase();
@@ -115,10 +142,11 @@ export class TeamService {
 
     if (query.role) where.role = this.parseRole(query.role);
     if (query.availabilityStatus) {
-      if (!['On duty', 'Off today', 'Admin'].includes(query.availabilityStatus)) {
-        throw new BadRequestException('Availability status must be On duty or Off today.');
+      if (!['On duty', 'Off today', 'Admin', 'Manager'].includes(query.availabilityStatus)) {
+        throw new BadRequestException('Availability status must be On duty, Off today, Admin, or Manager.');
       }
       if (query.availabilityStatus === 'Admin') where.role = Role.ADMIN;
+      else if (query.availabilityStatus === 'Manager') where.role = Role.MANAGER;
       else where.availabilityStatus = query.availabilityStatus;
     }
 
@@ -162,7 +190,6 @@ export class TeamService {
     const token = createRefreshToken();
     const tokenHash = hashRefreshToken(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
     const expired = await this.prisma.teamInvitation.findFirst({
       where: { email, acceptedAt: null },
       orderBy: { createdAt: 'desc' },
@@ -207,9 +234,7 @@ export class TeamService {
 
   async acceptInvitation(body: Record<string, unknown>) {
     const token = this.requiredText(body.token, 'Invitation token', 256);
-    if (typeof body.password !== 'string' || body.password.length > 128) {
-      throw new BadRequestException('Enter a valid password.');
-    }
+    if (typeof body.password !== 'string' || body.password.length > 128) throw new BadRequestException('Enter a valid password.');
     const password = body.password;
     if (password.length < 12) throw new BadRequestException('Password must be at least 12 characters long.');
 
@@ -220,6 +245,9 @@ export class TeamService {
     if (!invitation) throw new NotFoundException('This invitation is invalid, expired, or already accepted.');
 
     const passwordHash = await hashPassword(password);
+    const invitationNameParts = invitation.name.trim().split(/\s+/).filter(Boolean);
+    const firstName = invitationNameParts[0] || invitation.name;
+    const lastName = invitationNameParts.slice(1).join(' ') || null;
     await this.prisma.$transaction(async (tx) => {
       const duplicate = await tx.user.findFirst({
         where: { OR: [{ email: invitation.email }, { username: invitation.email }] },
@@ -239,8 +267,10 @@ export class TeamService {
           email: invitation.email,
           passwordHash,
           name: invitation.name,
+          firstName,
+          lastName,
           role: invitation.role,
-          skills: invitation.role === Role.ADMIN ? 'All' : 'Roofing',
+          skills: this.isLeadership(invitation.role) ? 'All' : 'Roofing',
           availabilityStatus: 'On duty',
         },
       });
@@ -249,17 +279,41 @@ export class TeamService {
     return { success: true, message: 'Invitation accepted. You can now sign in using your email and password.' };
   }
 
-  async update(id: string, body: Record<string, unknown>) {
+  async update(id: string, body: Record<string, unknown>, actor: AuthenticatedUser) {
     const existing = await this.prisma.user.findFirst({
-      where: { id, role: { in: [Role.ADMIN, Role.WORKER] } },
+      where: { id, role: { in: [Role.ADMIN, Role.MANAGER, Role.WORKER] } },
       select: teamUserSelect,
     });
     if (!existing) throw new NotFoundException('Team member not found.');
 
     const data: Prisma.UserUncheckedUpdateInput = {};
-    if ('name' in body) {
-      const name = this.requiredText(body.name, 'Full name', 160);
-      data.name = name;
+    if ('firstName' in body || 'lastName' in body) {
+      const fallbackParts = existing.name.trim().split(/\s+/).filter(Boolean);
+      const existingFirstName = existing.firstName || fallbackParts[0] || '';
+      const existingLastName = existing.lastName || fallbackParts.slice(1).join(' ');
+      const firstName = 'firstName' in body
+        ? this.requiredText(body.firstName, 'First name', 80)
+        : this.requiredText(existingFirstName, 'First name', 80);
+      const lastName = 'lastName' in body
+        ? this.requiredText(body.lastName, 'Last name', 80)
+        : this.requiredText(existingLastName, 'Last name', 80);
+      data.firstName = firstName;
+      data.lastName = lastName;
+      data.name = `${firstName} ${lastName}`.trim();
+    } else if ('name' in body) {
+      const fullName = this.requiredText(body.name, 'Full name', 160);
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      data.name = fullName;
+      data.firstName = parts[0] || null;
+      data.lastName = parts.slice(1).join(' ') || null;
+    }
+    if ('phone' in body) {
+      const phone = this.optionalText(body.phone, 'Phone', 40);
+      if (phone) {
+        const digits = phone.replace(/\D/g, '').length;
+        if (digits < 10 || digits > 15) throw new BadRequestException('Enter a valid phone number.');
+      }
+      data.phone = phone;
     }
     if ('email' in body) {
       const email = this.normalizeEmail(body.email);
@@ -269,18 +323,52 @@ export class TeamService {
       });
       if (duplicate) throw new ConflictException('Another team member already uses this email address.');
       data.email = email;
-      // Newly invited accounts use their email as username. Preserve legacy usernames for existing accounts.
-      if (existing.email && existing.username.toLowerCase() === existing.email.toLowerCase()) {
-        data.username = email;
-      }
+      if (existing.email && existing.username.toLowerCase() === existing.email.toLowerCase()) data.username = email;
     }
     if ('role' in body) {
       const role = this.parseRole(body.role);
       data.role = role;
-      if (role === Role.ADMIN) data.skills = 'All';
-      else if (existing.role === Role.ADMIN) data.skills = 'Roofing';
+      data.skills = this.isLeadership(role) ? 'All' : 'Roofing';
     }
     if (Object.keys(data).length === 0) throw new BadRequestException('Provide at least one supported team member field to update.');
+
+    const nextRole = data.role as Role | undefined;
+    if (existing.role === Role.WORKER && nextRole && nextRole !== Role.WORKER) {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const assignments = await tx.jobAssignment.findMany({
+          where: { userId: id, job: { archivedAt: null } },
+          include: { job: { include: { assignments: { include: { user: { select: { name: true } } } } } } },
+        });
+        for (const assignment of assignments) {
+          const oldAssignments = assignment.job.assignments;
+          const remaining = oldAssignments.filter((item) => item.userId !== id);
+          const allTeam = remaining.length === 0;
+          await tx.jobAssignment.delete({ where: { jobId_userId: { jobId: assignment.jobId, userId: id } } });
+          if (allTeam) await tx.job.update({ where: { id: assignment.jobId }, data: { isAllTeam: true } });
+          await tx.jobDiary.create({
+            data: {
+              jobId: assignment.jobId,
+              author: actor.name,
+              text: `${actor.name} changed ${existing.name}'s role; their assignment was removed${allTeam ? ' and the job returned to All Team' : ''}.`,
+              color: 'amber',
+              eventType: 'ASSIGNMENT_CHANGED',
+              metadata: {
+                reason: 'TEAM_ROLE_CHANGED',
+                removedUserId: id,
+                removedUserName: existing.name,
+                oldUserIds: oldAssignments.map((item) => item.userId),
+                oldNames: oldAssignments.map((item) => item.user.name),
+                newUserIds: remaining.map((item) => item.userId),
+                newNames: remaining.map((item) => item.user.name),
+                isAllTeam: allTeam,
+              },
+            },
+          });
+        }
+        return tx.user.update({ where: { id }, data, select: teamUserSelect });
+      });
+      return this.serializeMember(updated);
+    }
 
     const updated = await this.prisma.user.update({ where: { id }, data, select: teamUserSelect });
     return this.serializeMember(updated);
@@ -289,23 +377,57 @@ export class TeamService {
   async deactivate(id: string, actor: AuthenticatedUser) {
     if (id === actor.id) throw new BadRequestException('You cannot deactivate your own account.');
     const existing = await this.prisma.user.findFirst({
-      where: { id, role: { in: [Role.ADMIN, Role.WORKER] } },
-      select: { id: true, disabledAt: true },
+      where: { id, role: { in: [Role.ADMIN, Role.MANAGER, Role.WORKER] } },
+      select: { id: true, name: true, disabledAt: true },
     });
     if (!existing) throw new NotFoundException('Team member not found.');
     if (!existing.disabledAt) {
       const now = new Date();
-      await this.prisma.$transaction([
-        this.prisma.user.update({ where: { id }, data: { disabledAt: now } }),
-        this.prisma.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } }),
-      ]);
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({ where: { id }, data: { disabledAt: now } });
+        await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
+        const assignments = await tx.jobAssignment.findMany({
+          where: { userId: id, job: { archivedAt: null } },
+          include: { job: { include: { assignments: { include: { user: { select: { name: true } } } } } } },
+        });
+        for (const assignment of assignments) {
+          const oldAssignments = assignment.job.assignments;
+          const remaining = oldAssignments.filter((item) => item.userId !== id);
+          const allTeam = remaining.length === 0;
+          await tx.jobAssignment.delete({ where: { jobId_userId: { jobId: assignment.jobId, userId: id } } });
+          if (allTeam) {
+            await tx.job.update({ where: { id: assignment.jobId }, data: { isAllTeam: true } });
+          }
+          await tx.jobDiary.create({
+            data: {
+              jobId: assignment.jobId,
+              author: actor.name,
+              text: allTeam
+                ? `${actor.name} deactivated ${existing.name}; ${assignment.job.reference} returned to All Team.`
+                : `${actor.name} deactivated ${existing.name}; their assignment was removed from ${assignment.job.reference}.`,
+              color: 'amber',
+              eventType: 'ASSIGNMENT_CHANGED',
+              metadata: {
+                reason: 'TEAM_MEMBER_DEACTIVATED',
+                removedUserId: id,
+                removedUserName: existing.name,
+                oldUserIds: oldAssignments.map((item) => item.userId),
+                oldNames: oldAssignments.map((item) => item.user.name),
+                newUserIds: remaining.map((item) => item.userId),
+                newNames: remaining.map((item) => item.user.name),
+                isAllTeam: allTeam,
+              },
+            },
+          });
+        }
+      });
     }
     return { success: true, activeStatus: 'Inactive' };
   }
 
   async activate(id: string) {
     const existing = await this.prisma.user.findFirst({
-      where: { id, role: { in: [Role.ADMIN, Role.WORKER] } },
+      where: { id, role: { in: [Role.ADMIN, Role.MANAGER, Role.WORKER] } },
       select: { id: true, disabledAt: true },
     });
     if (!existing) throw new NotFoundException('Team member not found.');

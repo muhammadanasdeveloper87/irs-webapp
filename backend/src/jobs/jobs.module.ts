@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
-import { JobsController } from './jobs.controller';
-import { JobsService } from './jobs.service';
+import { CoreJobsController } from './core-jobs.controller';
+import { CoreJobsService } from './core-jobs.service';
 
+// Core Jobs is the single /jobs API. The former Admin-only CRUD controller is
+// intentionally no longer registered, so All Team/role/reference rules cannot
+// be bypassed through a parallel legacy endpoint.
 @Module({
   imports: [AuthModule],
-  controllers: [JobsController],
-  providers: [JobsService],
+  controllers: [CoreJobsController],
+  providers: [CoreJobsService],
 })
 export class JobsModule {}

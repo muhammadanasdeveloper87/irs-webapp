@@ -22,6 +22,7 @@ const jobInclude = {
     orderBy: { createdAt: 'asc' as const },
     select: { id: true, filename: true, mimeType: true, category: true, size: true, createdAt: true, updatedAt: true },
   },
+  customDetails: true,
 } satisfies Prisma.JobInclude;
 
 type JobWithRelations = Prisma.JobGetPayload<{ include: typeof jobInclude }>;
@@ -124,6 +125,12 @@ export class JobsService {
 
   private serialize(job: JobWithRelations) {
     const colors = ['brand', 'violet', 'amber', 'emerald', 'rose'];
+    const location = job.building
+  ? (job.building.address
+      ? `${job.building.name} · ${job.building.address}`
+      : job.building.name)
+  : (job.customDetails?.title || job.projectName);
+
     return {
       id: job.id,
       reference: job.reference,
@@ -131,9 +138,9 @@ export class JobsService {
       projectName: job.projectName,
       buildingId: job.buildingId,
       clientId: job.clientId,
-      location: job.building.address ? `${job.building.name} · ${job.building.address}` : job.building.name,
+      location: location,
       building: job.building,
-      client: job.client.name,
+      client: job.client?.name ?? '',
       status: STATUS_LABEL[job.status],
       updated: this.timeLabel(job.updatedAt),
       date: `Reported ${this.timeLabel(job.createdAt)}`,

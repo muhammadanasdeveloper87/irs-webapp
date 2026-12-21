@@ -65,6 +65,13 @@ enum JobPhotoCategory {
   WORK
 }
 
+enum JobSource {
+  ADMIN
+  TEAM
+  CUSTODIAN
+  SYSTEM
+}
+
 enum ApprovalDecision {
   APPROVED
   COMPLETED
@@ -96,6 +103,9 @@ model User {
   passwordHash       String
   role               Role
   name               String
+  firstName          String?
+  lastName           String?
+  phone              String?
   clientId           String?
   client             Client?   @relation(fields: [clientId], references: [id])
   disabledAt         DateTime?
@@ -180,6 +190,9 @@ model RoofSection {
   notes          String?
   archivedAt     DateTime?
 
+  leakReports LeakReportDetails[]
+  roofingPms  RoofingPmDetails[]
+
   @@unique([buildingId, label])
 }
 
@@ -195,6 +208,7 @@ model HvacUnit {
   notes           String?
   archivedAt      DateTime?
   schedules       HvacSchedule[]
+  pmVisits        HvacPmVisit[]
 
   @@index([buildingId])
 }
@@ -216,8 +230,8 @@ model HvacSchedule {
 }
 
 model JobSequence {
-  type        JobType @id
-  nextNumber  Int     @default(1)
+  type       JobType @id
+  nextNumber Int     @default(1)
 }
 
 model Job {
@@ -225,23 +239,36 @@ model Job {
   reference         String       @unique
   type              JobType
   projectName       String
-  buildingId        String
-  building          Building     @relation(fields: [buildingId], references: [id], onDelete: Restrict)
-  clientId          String
-  client            Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  buildingId        String?
+  building          Building?    @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  clientId          String?
+  client            Client?      @relation(fields: [clientId], references: [id], onDelete: Restrict)
   status            JobStatus    @default(NEW)
+  source            JobSource    @default(ADMIN)
+  isAllTeam         Boolean      @default(true)
   reporterName      String
   reporterRole      String
   reporterInitials  String
   description       String
   workNote          String       @default("")
+  createdById       String?
+  createdByName     String?
+  completedAt       DateTime?
+  completedById     String?
+  completedByName   String?
   archivedAt        DateTime?
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   assignments       JobAssignment[]
   diary             JobDiary[]
+  notes             JobNote[]
   photos            JobPhoto[]
+  attachments       JobAttachment[]
   approvalDecisions JobApproval[]
+  leakDetails       LeakReportDetails?
+  roofingPmDetails  RoofingPmDetails?
+  hvacPmVisit       HvacPmVisit?
+  customDetails     CustomAssignmentDetails?
 
   @@index([type])
   @@index([status])
@@ -249,6 +276,7 @@ model Job {
   @@index([clientId])
   @@index([archivedAt])
   @@index([createdAt])
+  @@index([isAllTeam])
 }
 
 model JobAssignment {
@@ -269,7 +297,24 @@ model JobDiary {
   author    String
   text      String
   color     String   @default("slate")
+  eventType String   @default("NOTE")
+  metadata  Json?
   createdAt DateTime @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model JobNote {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    String
+  text      String
+  editedAt  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([jobId, createdAt])
 }
@@ -287,6 +332,89 @@ model JobPhoto {
   updatedAt DateTime        @updatedAt
 
   @@index([jobId, createdAt])
+}
+
+model JobAttachment {
+  id        String          @id @default(uuid())
+  jobId     String
+  job       Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename  String
+  mimeType  String
+  category  JobPhotoCategory @default(WORK)
+  size      Int
+  data      Bytes           @db.ByteA
+  uploadedById String?
+  uploadedByName String
+  createdAt DateTime        @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+model LeakReportDetails {
+  id                String       @id @default(uuid())
+  jobId             String       @unique
+  job               Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roofSectionId     String?
+  roofSection       RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
+  reporterFirstName String?
+  reporterLastName  String?
+  reporterPhone     String?
+  reporterEmail     String?
+  severity          String?
+  originalLocked    Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+
+  @@index([roofSectionId])
+}
+
+model RoofingPmDetails {
+  id                String       @id @default(uuid())
+  jobId             String       @unique
+  job               Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roofSectionId     String?
+  roofSection       RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
+  inspectionDate   DateTime?    @db.Date
+  inspectorName    String
+  weather          String?
+  roofConditions   Json?
+  flashingConditions Json?
+  wallConditions   Json?
+  copingConditions Json?
+  drainConditions  Json?
+  comments         String?
+  repairsMade      String?
+  repairsCount     Int          @default(0)
+  imported         Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+
+  @@unique([roofSectionId])
+  @@index([roofSectionId, inspectionDate])
+}
+
+model HvacPmVisit {
+  id                 String    @id @default(uuid())
+  jobId              String    @unique
+  job                Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hvacUnitId         String?
+  hvacUnit           HvacUnit? @relation(fields: [hvacUnitId], references: [id], onDelete: SetNull)
+  visitDate          DateTime? @db.Date
+  technicianName     String?
+  furnaceTypeSnapshot String?
+  maintenancePlanSnapshot String?
+  checklist           Json?
+  comments           String?
+  createdAt          DateTime  @default(now())
+
+  @@index([hvacUnitId, visitDate])
+}
+
+model CustomAssignmentDetails {
+  id          String   @id @default(uuid())
+  jobId       String   @unique
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
 }
 
 model JobApproval {
