@@ -32,7 +32,7 @@ export default function Clientform({
       phone: initialClient?.phone ?? '',
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
-      portalStatus: initialClient?.portalStatus ?? 'NOT_SETUP',
+      portalStatus: initialClient?.portalStatus ?? 'INVITED',
     },
   });
 
@@ -44,7 +44,7 @@ export default function Clientform({
       phone: initialClient?.phone ?? '',
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
-      portalStatus: initialClient?.portalStatus ?? 'NOT_SETUP',
+      portalStatus: initialClient?.portalStatus ?? 'INVITED',
     });
   }, [initialClient, form.reset]);
 
