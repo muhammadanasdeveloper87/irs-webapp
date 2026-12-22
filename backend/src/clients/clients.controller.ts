@@ -75,4 +75,13 @@ export class ClientsController {
   restore(@Param('id') id: string) {
     return this.clientsService.restore(id);
   }
+
+  @Post(':id/send-reset-link')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Send a client portal password reset link (Admin only)',
+  })
+  sendResetLink(@Param('id') id: string) {
+    return this.clientsService.sendPortalPasswordSetup(id);
+  }
 }

@@ -67,6 +67,18 @@ export const clientsApi = {
     const response = await apiClient.patch<ClientRecord>(`/clients/${encodeURIComponent(id)}`, values);
     return response.data;
   },
+  async sendResetLink(
+    id: string,
+  ): Promise<{ sent: boolean; message: string }> {
+    const response = await apiClient.post<{
+      sent: boolean;
+      message: string;
+    }>(
+      `/clients/${encodeURIComponent(id)}/send-reset-link`,
+    );
+
+    return response.data;
+  },
   async archive(id: string): Promise<void> {
     await apiClient.patch(`/clients/${encodeURIComponent(id)}/archive`);
   },

@@ -12,8 +12,8 @@ interface WindowState {
 @Injectable()
 export class LoginRateLimitGuard implements CanActivate {
   private readonly windows = new Map<string, WindowState>();
-  private readonly maxRequests = 10;
-  private readonly windowMs = 15 * 60 * 1000;
+  private readonly maxRequests = 25;
+  private readonly windowMs = 15 * 10 * 1000;
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<{
