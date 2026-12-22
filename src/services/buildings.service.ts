@@ -7,7 +7,7 @@ export interface BuildingRoofSection {
   id: string;
   label: string;
   squareFeet: number | null;
-  warranty: boolean;
+  warranty: boolean | null;
   membrane: string | null;
   profile: string | null;
   deck: string | null;
@@ -60,13 +60,19 @@ export interface BuildingListResponse {
 
 export const buildingsApi = {
   async list(query: BuildingListQuery = {}): Promise<BuildingListResponse> {
-    const response = await apiClient.get<BuildingListResponse>('/buildings', { params: query });
+    const response = await apiClient.get<BuildingListResponse>('/buildings', {
+      params: query,
+    });
     return response.data;
   },
+
   async get(id: string): Promise<BuildingRecord> {
-    const response = await apiClient.get<BuildingRecord>(`/buildings/${encodeURIComponent(id)}`);
+    const response = await apiClient.get<BuildingRecord>(
+      `/buildings/${encodeURIComponent(id)}`,
+    );
     return response.data;
   },
+
   async create(values: BuildingFormValues): Promise<BuildingRecord> {
     const response = await apiClient.post<BuildingRecord>('/buildings', {
       ...values,
@@ -74,16 +80,25 @@ export const buildingsApi = {
     });
     return response.data;
   },
-  async update(id: string, values: BuildingFormValues): Promise<BuildingRecord> {
-    const response = await apiClient.patch<BuildingRecord>(`/buildings/${encodeURIComponent(id)}`, {
-      ...values,
-      clientId: values.clientId || null,
-    });
+
+  async update(
+    id: string,
+    values: BuildingFormValues,
+  ): Promise<BuildingRecord> {
+    const response = await apiClient.patch<BuildingRecord>(
+      `/buildings/${encodeURIComponent(id)}`,
+      {
+        ...values,
+        clientId: values.clientId || null,
+      },
+    );
     return response.data;
   },
+
   async archive(id: string): Promise<void> {
     await apiClient.patch(`/buildings/${encodeURIComponent(id)}/archive`);
   },
+
   async restore(id: string): Promise<void> {
     await apiClient.patch(`/buildings/${encodeURIComponent(id)}/restore`);
   },
