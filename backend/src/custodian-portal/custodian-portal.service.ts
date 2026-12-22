@@ -155,7 +155,6 @@ export class CustodianPortalService {
         clientId,
         archivedAt: null,
         type: { in: [BuildingType.ROOFING, BuildingType.BOTH] },
-        address: { not: null },
       },
       select: {
         id: true,
@@ -174,7 +173,6 @@ export class CustodianPortalService {
 
     return {
       data: buildings
-        .filter((building) => Boolean(building.address?.trim()))
         .map((building) => ({
           id: building.id,
           name: building.name,
@@ -286,11 +284,10 @@ export class CustodianPortalService {
         clientId,
         archivedAt: null,
         type: { in: [BuildingType.ROOFING, BuildingType.BOTH] },
-        address: { not: null },
       },
       select: { id: true, name: true, address: true },
     });
-    if (!building || !building.address?.trim()) {
+    if (!building) {
       throw new BadRequestException('Choose an active Roofing or Both building assigned to your organization.');
     }
 
@@ -631,7 +628,6 @@ export class CustodianPortalService {
         clientId,
         archivedAt: null,
         type: { in: [BuildingType.ROOFING, BuildingType.BOTH] },
-        address: { not: null },
       },
       select: { id: true },
     });

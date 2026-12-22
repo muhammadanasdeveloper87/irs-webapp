@@ -6,7 +6,7 @@ export type CustodianSeverity = '' | 'Dripping' | 'Active leak' | 'Standing wate
 export interface CustodianBuilding {
   id: string;
   name: string;
-  address: string;
+  address: string | null;
   type: 'ROOFING' | 'BOTH';
   roofSectionCount: number;
   hasRoofDiagram: boolean;
