@@ -49,6 +49,7 @@ export default function ClientsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<ClientRecord | null>(null);
   const [requestError, setRequestError] = useState('');
+  const [sendingResetLink, setSendingResetLink] = useState(false);
   const pageSize = 10;
 
   useEffect(() => {
@@ -122,6 +123,42 @@ export default function ClientsPage() {
       showNotification({ status: 'error', title: 'Save failed', message: getApiErrorMessage(error) });
     } finally {
       setSaving(false);
+    }
+  };
+
+    const handleSendResetLink = async () => {
+    if (!selectedClient) return;
+
+    setSendingResetLink(true);
+
+    try {
+      const result = await clientsApi.sendResetLink(
+        selectedClient.id,
+      );
+
+      if (!result.sent) {
+        showNotification({
+          status: 'error',
+          title: 'Email not sent',
+          message: result.message,
+        });
+        return;
+      }
+
+      showNotification({
+        status: 'success',
+        title: 'Reset link sent',
+        message: result.message,
+      });
+
+    } catch (error) {
+      showNotification({
+        status: 'error',
+        title: 'Reset link failed',
+        message: getApiErrorMessage(error),
+      });
+    } finally {
+      setSendingResetLink(false);
     }
   };
 
@@ -217,7 +254,7 @@ export default function ClientsPage() {
       {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setModalOpen(false); }}>
         <div role="dialog" aria-modal="true" aria-labelledby="client-form-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
           <div className="mb-6"><h2 id="client-form-title" className="text-xl font-bold text-slate-900">{selectedClient ? 'Edit client' : 'Add client'}</h2><p className="mt-1 text-sm text-slate-500">{selectedClient ? 'Update the organization profile.' : 'Create a new client organization.'}</p></div>
-          <Clientform key={selectedClient?.id ?? 'new-client'} initialClient={selectedClient} onSubmit={handleSave} onCancel={() => { if (!saving) setModalOpen(false); }} isSubmitting={saving} />
+          <Clientform key={selectedClient?.id ?? 'new-client'} initialClient={selectedClient} onSubmit={handleSave} onCancel={() => { if (!saving) setModalOpen(false); }} isSubmitting={saving} onSendResetLink={handleSendResetLink} isSendingResetLink={sendingResetLink} />
         </div>
       </div>}
     </div>

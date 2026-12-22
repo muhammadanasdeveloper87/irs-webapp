@@ -9,6 +9,8 @@ interface ClientFormProps {
   onSubmit: (values: ClientFormValues) => Promise<void>;
   onCancel: () => void;
   isSubmitting?: boolean;
+  onSendResetLink?: () => Promise<void>;
+  isSendingResetLink?: boolean;
 }
 
 const inputClass = 'w-full rounded-2xl bg-[#f4f7fb] border border-transparent focus:border-[#38bdf8] focus:bg-white focus:outline-none p-3.5 text-sm font-medium text-slate-800 transition-all';
@@ -19,6 +21,8 @@ export default function Clientform({
   onSubmit,
   onCancel,
   isSubmitting = false,
+  onSendResetLink,
+  isSendingResetLink = false,
 }: ClientFormProps) {
   const form = useForm<ClientFormValues>({
     defaultValues: {
@@ -28,7 +32,7 @@ export default function Clientform({
       phone: initialClient?.phone ?? '',
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
-      portalStatus: initialClient?.portalStatus ?? 'NOT_SETUP',
+      portalStatus: initialClient?.portalStatus ?? 'INVITED',
     },
   });
 
@@ -40,7 +44,7 @@ export default function Clientform({
       phone: initialClient?.phone ?? '',
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
-      portalStatus: initialClient?.portalStatus ?? 'NOT_SETUP',
+      portalStatus: initialClient?.portalStatus ?? 'INVITED',
     });
   }, [initialClient, form.reset]);
 
@@ -132,13 +136,59 @@ export default function Clientform({
         </p>
       </div>
 
-      <div className="flex justify-end gap-3 pt-2">
+      {/* <div className="flex justify-end gap-3 pt-2">
         <button type="button" onClick={onCancel} disabled={isSubmitting} className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 disabled:opacity-50">
           Cancel
         </button>
         <button type="submit" disabled={isSubmitting} className="rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50">
           {isSubmitting ? 'Saving...' : initialClient ? 'Save changes' : 'Add client'}
         </button>
+      </div> */}
+
+            <div className="flex flex-col gap-4 pt-3 sm:flex-row sm:items-center sm:justify-between">
+
+        {/* Password Reset Button - Edit Mode Only */}
+        {initialClient && initialClient.email && onSendResetLink && (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => void onSendResetLink()}
+              disabled={isSubmitting || isSendingResetLink}
+              className="rounded-full border border-sky-200 bg-sky-50 px-5 py-2.5 text-sm font-semibold text-sky-700 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSendingResetLink
+                ? 'Sending Reset Link...'
+                : 'Send Reset Link'}
+            </button>
+
+            <p className="text-xs text-slate-500">
+              Send a secure password reset link to the client's email.
+            </p>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSubmitting || isSendingResetLink}
+            className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={isSubmitting || isSendingResetLink}
+            className="rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+          >
+            {isSubmitting
+              ? 'Saving...'
+              : initialClient
+                ? 'Save changes'
+                : 'Add client'}
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -91,15 +91,32 @@ model Client {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  users     User[]
-  buildings Building[]
-  jobs      Job[]
+  users             User[]
+  buildings         Building[]
+  jobs              Job[]
+  portalInvitations ClientPortalInvitation[]
+}
+
+model ClientPortalInvitation {
+  id          String    @id @default(uuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([email])
+  @@index([expiresAt])
 }
 
 model User {
-  id                 String    @id @default(uuid())
-  username           String    @unique
-  email              String?   @unique
+  id                 String          @id @default(uuid())
+  username           String          @unique
+  email              String?         @unique
   passwordHash       String
   role               Role
   name               String
@@ -107,12 +124,12 @@ model User {
   lastName           String?
   phone              String?
   clientId           String?
-  client             Client?   @relation(fields: [clientId], references: [id])
+  client             Client?         @relation(fields: [clientId], references: [id])
   disabledAt         DateTime?
-  skills             String?   @default("Roofing")
-  availabilityStatus String    @default("On duty")
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  skills             String?         @default("Roofing")
+  availabilityStatus String          @default("On duty")
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
   sessions           Session[]
   jobAssignments     JobAssignment[]
   approvalDecisions  JobApproval[]
@@ -121,15 +138,15 @@ model User {
 }
 
 model TeamInvitation {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   name        String
   email       String
   role        Role
-  tokenHash   String   @unique
+  tokenHash   String    @unique
   expiresAt   DateTime
   acceptedAt  DateTime?
   createdById String
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([email])
   @@index([expiresAt])
@@ -172,11 +189,11 @@ model Building {
 }
 
 model RoofSection {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   buildingId     String
-  building       Building @relation(fields: [buildingId], references: [id])
+  building       Building  @relation(fields: [buildingId], references: [id])
   label          String
-  squareFeet     Decimal? @db.Decimal(14, 2)
+  squareFeet     Decimal?  @db.Decimal(14, 2)
   membrane       String?
   profile        String?
   deck           String?
@@ -197,9 +214,9 @@ model RoofSection {
 }
 
 model HvacUnit {
-  id              String   @id @default(uuid())
+  id              String         @id @default(uuid())
   buildingId      String
-  building        Building @relation(fields: [buildingId], references: [id])
+  building        Building       @relation(fields: [buildingId], references: [id])
   name            String
   location        String?
   equipmentType   String?
@@ -235,30 +252,30 @@ model JobSequence {
 }
 
 model Job {
-  id                String       @id @default(uuid())
-  reference         String       @unique
+  id                String                   @id @default(uuid())
+  reference         String                   @unique
   type              JobType
   projectName       String
   buildingId        String?
-  building          Building?    @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  building          Building?                @relation(fields: [buildingId], references: [id], onDelete: Restrict)
   clientId          String?
-  client            Client?      @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  status            JobStatus    @default(NEW)
-  source            JobSource    @default(ADMIN)
-  isAllTeam         Boolean      @default(true)
+  client            Client?                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status            JobStatus                @default(NEW)
+  source            JobSource                @default(ADMIN)
+  isAllTeam         Boolean                  @default(true)
   reporterName      String
   reporterRole      String
   reporterInitials  String
   description       String
-  workNote          String       @default("")
+  workNote          String                   @default("")
   createdById       String?
   createdByName     String?
   completedAt       DateTime?
   completedById     String?
   completedByName   String?
   archivedAt        DateTime?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
   assignments       JobAssignment[]
   diary             JobDiary[]
   notes             JobNote[]
@@ -306,46 +323,46 @@ model JobDiary {
 }
 
 model JobNote {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
   authorId  String?
   author    String
   text      String
   editedAt  DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([jobId, createdAt])
 }
 
 model JobPhoto {
-  id        String          @id @default(uuid())
+  id        String           @id @default(uuid())
   jobId     String
-  job       Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job       Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
   filename  String
   mimeType  String
   category  JobPhotoCategory @default(REPORT)
   size      Int
-  data      Bytes           @db.ByteA
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  data      Bytes            @db.ByteA
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   @@index([jobId, createdAt])
 }
 
 model JobAttachment {
-  id        String          @id @default(uuid())
-  jobId     String
-  job       Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  filename  String
-  mimeType  String
-  category  JobPhotoCategory @default(WORK)
-  size      Int
-  data      Bytes           @db.ByteA
-  uploadedById String?
+  id             String           @id @default(uuid())
+  jobId          String
+  job            Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename       String
+  mimeType       String
+  category       JobPhotoCategory @default(WORK)
+  size           Int
+  data           Bytes            @db.ByteA
+  uploadedById   String?
   uploadedByName String
-  createdAt DateTime        @default(now())
+  createdAt      DateTime         @default(now())
 
   @@index([jobId, createdAt])
 }
@@ -368,42 +385,42 @@ model LeakReportDetails {
 }
 
 model RoofingPmDetails {
-  id                String       @id @default(uuid())
-  jobId             String       @unique
-  job               Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  roofSectionId     String?
-  roofSection       RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
-  inspectionDate   DateTime?    @db.Date
-  inspectorName    String
-  weather          String?
-  roofConditions   Json?
+  id                 String       @id @default(uuid())
+  jobId              String       @unique
+  job                Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roofSectionId      String?
+  roofSection        RoofSection? @relation(fields: [roofSectionId], references: [id], onDelete: SetNull)
+  inspectionDate     DateTime?    @db.Date
+  inspectorName      String
+  weather            String?
+  roofConditions     Json?
   flashingConditions Json?
-  wallConditions   Json?
-  copingConditions Json?
-  drainConditions  Json?
-  comments         String?
-  repairsMade      String?
-  repairsCount     Int          @default(0)
-  imported         Boolean      @default(false)
-  createdAt        DateTime     @default(now())
+  wallConditions     Json?
+  copingConditions   Json?
+  drainConditions    Json?
+  comments           String?
+  repairsMade        String?
+  repairsCount       Int          @default(0)
+  imported           Boolean      @default(false)
+  createdAt          DateTime     @default(now())
 
   @@unique([roofSectionId])
   @@index([roofSectionId, inspectionDate])
 }
 
 model HvacPmVisit {
-  id                 String    @id @default(uuid())
-  jobId              String    @unique
-  job                Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  hvacUnitId         String?
-  hvacUnit           HvacUnit? @relation(fields: [hvacUnitId], references: [id], onDelete: SetNull)
-  visitDate          DateTime? @db.Date
-  technicianName     String?
-  furnaceTypeSnapshot String?
+  id                      String    @id @default(uuid())
+  jobId                   String    @unique
+  job                     Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hvacUnitId              String?
+  hvacUnit                HvacUnit? @relation(fields: [hvacUnitId], references: [id], onDelete: SetNull)
+  visitDate               DateTime? @db.Date
+  technicianName          String?
+  furnaceTypeSnapshot     String?
   maintenancePlanSnapshot String?
-  checklist           Json?
-  comments           String?
-  createdAt          DateTime  @default(now())
+  checklist               Json?
+  comments                String?
+  createdAt               DateTime  @default(now())
 
   @@index([hvacUnitId, visitDate])
 }

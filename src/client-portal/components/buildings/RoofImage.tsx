@@ -1,49 +1,47 @@
-"use client";
+import React from "react";
+import { FiImage } from "react-icons/fi";
 
-import React, { useState } from "react";
-import SafeImage from "./SafeImage";
-
-export interface RoofImageProps {
-  src: string;
+export default function RoofImage({
+  buildingName,
+  sections,
+}: {
   buildingName: string;
   sections: string[];
-}
-
-export default function RoofImage({ src, buildingName, sections }: RoofImageProps) {
-  const [selected, setSelected] = useState(sections[0]);
-
+}) {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-base font-extrabold leading-[22px] text-[#12202b]">
-          Labeled roof image
+          Roof plan
         </h2>
-        <p className="text-xs text-[#7d8c99]">Fallback shown if image is missing</p>
+        <p className="text-xs text-[#7d8c99]">Building image</p>
       </div>
 
-      <div className="relative mt-3.5">
-        <SafeImage
-          src={src}
-          alt={`Roof of ${buildingName}`}
-          className="h-[220px] sm:h-[340px]"
-        />
-        <div className="absolute inset-x-3 bottom-3 flex flex-wrap gap-2 sm:inset-x-4 sm:bottom-4">
-          {sections.map((section) => (
-            <button
-              key={section}
-              type="button"
-              aria-pressed={selected === section}
-              onClick={() => setSelected(section)}
-              className={`h-6 cursor-pointer rounded-full px-2.5 text-xs font-bold shadow-sm ${
-                selected === section
-                  ? "bg-[#0e90d2] text-white"
-                  : "bg-white text-[#00619a]"
-              }`}
-            >
-              {section}
-            </button>
-          ))}
-        </div>
+      <div
+        role="img"
+        aria-label={`Roof plan image not available for ${buildingName}`}
+        className="mt-3.5 flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#c8dce9] bg-[#f3f8fc] p-6 text-center sm:min-h-[300px]"
+      >
+        <FiImage className="size-9 text-[#76a9ca]" aria-hidden />
+        <p className="mt-3 text-sm font-bold text-[#334f65]">
+          Roof plan image not available
+        </p>
+        <p className="mt-1 max-w-sm text-xs leading-5 text-[#718697]">
+          A roof plan image has not been uploaded for this building.
+        </p>
+
+        {sections.length > 0 && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {sections.map((section) => (
+              <span
+                key={section}
+                className="rounded-full bg-[#e0f1fb] px-3 py-1 text-xs font-bold text-[#176ba8]"
+              >
+                {section}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -11,9 +11,10 @@ import { TeamModule } from './team/team.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ApprovalsModule } from './approvals/approvals.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ClientPortalModule } from './client-portal/client-portal.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule, RoofSectionsModule, HvacUnitsModule, HvacSchedulesModule, TeamModule, JobsModule, ApprovalsModule, DashboardModule],
+  imports: [PrismaModule, AuthModule, ClientsModule, BuildingsModule, RoofSectionsModule, HvacUnitsModule, HvacSchedulesModule, TeamModule, JobsModule, ApprovalsModule, DashboardModule, ClientPortalModule],
   controllers: [HealthController],
 })
 export class AppModule {}

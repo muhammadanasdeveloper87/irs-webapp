@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -6,7 +7,7 @@ import { AppModule } from './app.module';
 function loadEnvironment(): void {
   try {
     // Node 22 provides a built-in .env loader; values already set in the process win.
-    process.loadEnvFile('.env');
+    process.loadEnvFile(resolve(__dirname, '..', '.env'));
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'ENOENT') throw error;

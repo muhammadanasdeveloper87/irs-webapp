@@ -1,62 +1,85 @@
-"use client";
+import React from 'react';
+import Card from '@/client-portal/components/card/Card';
+import LeakStatusBadge from '@/client-portal/components/leaks/LeakStatusBadge';
+import type { ClientRoofingPmRecord } from '@/services/client-portal.service';
 
-import React from "react";
-import ActionButton from "@/client-portal/components/actionButton";
-import Card from "@/client-portal/components/card/Card";
-import type { RoofingPm } from "@/client-portal/data/roofingPms";
-
-function getSteps({ status, date, inspector }: RoofingPm) {
-  const shortDate = date.split(",")[0];
-  const steps = [
-    { title: "Inspection created", detail: `${shortDate} · ${inspector}`, done: true },
-    {
-      title: "Inspection in review",
-      detail: status === "New" ? "Next step" : status === "In Progress" ? "Current step" : "Done",
-      done: status !== "New",
-    },
-  ];
-  if (status !== "New") {
-    steps.push({
-      title: "Inspection completed",
-      detail: status === "Completed" ? "Done" : "Next step",
-      done: status === "Completed",
-    });
-  }
-  return steps;
+function formatDate(value: string | null): string {
+  if (!value) return 'Not recorded';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
 }
 
-export default function PmProgress({ pm }: { pm: RoofingPm }) {
-  const handleDownload = () => {
-    // TODO: connect your PDF report API here
-    console.log("Download report for", pm.id);
-  };
+function isDone(index: number, status: ClientRoofingPmRecord['status']): boolean {
+  if (status === 'Completed') return true;
+  if (index === 0) return true;
+  if (status === 'Needs Approval') return index < 2;
+  return false;
+}
+
+function isCurrent(index: number, status: ClientRoofingPmRecord['status']): boolean {
+  if (status === 'New') return index === 1;
+  if (status === 'In Progress') return index === 1;
+  if (status === 'Needs Approval') return index === 2;
+  return false;
+}
+
+export default function PmProgress({
+  pm,
+}: {
+  pm: ClientRoofingPmRecord;
+}) {
+  const steps = [
+    { title: 'Inspection created', detail: formatDate(pm.reportedAt) },
+    { title: 'Inspection in progress', detail: pm.status === 'New' ? 'Awaiting progress update' : pm.status === 'In Progress' ? 'Current stage' : 'Progress stage passed' },
+    { title: 'Needs approval', detail: pm.status === 'Needs Approval' ? 'Current stage' : 'No approval timestamp recorded' },
+    { title: 'Inspection completed', detail: formatDate(pm.completedAt) },
+  ];
 
   return (
     <Card className="p-4 sm:p-6">
-      <h2 className="text-base font-extrabold leading-[22px] text-[#12202b]">Progress</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-extrabold leading-[22px] text-[#12202b]">
+          Inspection status
+        </h2>
+        <LeakStatusBadge status={pm.status} />
+      </div>
 
-      <ol className="mt-3 space-y-[13px]">
-        {getSteps(pm).map((step) => (
-          <li key={step.title} className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className={`size-3 shrink-0 rounded-full ${step.done ? "bg-[#0e90d2]" : "bg-[#e2ebf1]"}`}
-            />
-            <div className="min-w-0">
-              <p className="text-[13px] font-bold leading-[18px] text-[#12202b]">{step.title}</p>
-              <p className="text-xs leading-4 text-[#6b7a8a]">{step.detail}</p>
-            </div>
-          </li>
-        ))}
+      <ol className="mt-4 space-y-4">
+        {steps.map((step, index) => {
+          const done = isDone(index, pm.status);
+          const current = isCurrent(index, pm.status);
+
+          return (
+            <li key={step.title} className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className={`mt-1 size-3 shrink-0 rounded-full ${
+                  done ? 'bg-[#22b56c]' : current ? 'bg-[#f5b642]' : 'bg-[#d7e0e7]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold leading-[18px] text-[#12202b]">
+                  {step.title}
+                </p>
+                <p className="text-xs leading-4 text-[#6b7a8a]">
+                  {step.detail}
+                </p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
 
-      {/* "!" makes these win over ActionButton's own default styles */}
-      <ActionButton
-        type="button"
-        label="Download report (PDF)"
-        onClick={handleDownload}
-        className="!mt-[13px] !flex !h-[46px] !w-full !cursor-pointer !items-center !justify-center !rounded-[14px] !border-0 !bg-[#e5f5fc] !bg-none !text-sm !font-bold !text-[#0e90d2] !shadow-none hover:!bg-[#d6eefa]"
-      />
+      <p className="mt-5 border-t border-[#e6eef3] pt-3 text-xs leading-5 text-[#7b8995]">
+        Status dates are shown only where the job record stores them. Internal team diary entries are not displayed in the Client Portal.
+      </p>
     </Card>
   );
 }
