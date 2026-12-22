@@ -1,29 +1,63 @@
-import React from "react";
-import Card from "@/client-portal/components/card/Card";
-import type { LeakStatus } from "@/client-portal/data/leaks";
+import React from 'react';
+import Card from '@/client-portal/components/card/Card';
+import type { ClientLeakStatus } from '@/services/client-portal.service';
 
-const STEPS = ["Reported", "In Progress", "Completed"];
+const STEPS = [
+  'Reported',
+  'In Progress',
+  'Needs Approval',
+  'Completed',
+] as const;
 
-const DONE = { bar: "bg-[#22b56c]", text: "text-[#22b56c]" };
-const CURRENT = { bar: "bg-[#ffd27a]", text: "text-[#ffd27a]" };
-const PENDING = { bar: "bg-[#9aa7b1]", text: "text-[#9aa7b1]" };
+type StepTone = { bar: string; text: string };
+const DONE: StepTone = {
+  bar: 'bg-[#22b56c]',
+  text: 'text-[#22b56c]',
+};
+const CURRENT: StepTone = {
+  bar: 'bg-[#ffd27a]',
+  text: 'text-[#a86800]',
+};
+const PENDING: StepTone = {
+  bar: 'bg-[#9aa7b1]',
+  text: 'text-[#9aa7b1]',
+};
 
-function stepStyle(index: number, status: LeakStatus) {
-  if (status === "Completed" || index === 0) return DONE;
-  if (status === "In Progress" && index === 1) return CURRENT;
+function stepStyle(index: number, status: ClientLeakStatus): StepTone {
+  if (status === 'Completed') return DONE;
+  if (index === 0) return DONE;
+  if (status === 'New') return PENDING;
+  if (status === 'In Progress') {
+    if (index === 1) return CURRENT;
+    return PENDING;
+  }
+  if (status === 'Needs Approval') {
+    if (index === 1) return DONE;
+    if (index === 2) return CURRENT;
+    return PENDING;
+  }
   return PENDING;
 }
 
-export default function LeakProgress({ status }: { status: LeakStatus }) {
+export default function LeakProgress({
+  status,
+}: {
+  status: ClientLeakStatus;
+}) {
   return (
-    <Card className="!rounded-2xl px-2.5 pb-7 pt-[29px]">
-      <ol aria-label={`Leak progress: ${status}`} className="grid grid-cols-3 gap-2.5">
+    <Card className="!rounded-2xl px-3 pb-6 pt-6 sm:px-5">
+      <ol
+        aria-label={`Leak progress: ${status}`}
+        className="grid grid-cols-4 gap-2 sm:gap-3"
+      >
         {STEPS.map((step, index) => {
           const style = stepStyle(index, status);
           return (
             <li key={step}>
               <div className={`h-1.5 rounded-full ${style.bar}`} />
-              <p className={`mt-2 text-xs font-bold leading-4 ${style.text}`}>{step}</p>
+              <p className={`mt-2 text-[10px] font-bold leading-4 sm:text-xs ${style.text}`}>
+                {step}
+              </p>
             </li>
           );
         })}
