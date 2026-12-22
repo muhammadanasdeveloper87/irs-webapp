@@ -37,7 +37,6 @@ export interface ClientLeakPhoto {
   mimeType: string;
   size: number;
   uploadedAt: string;
-  /** Created in the browser after downloading the protected image endpoint. */
   url?: string | null;
 }
 
@@ -85,6 +84,66 @@ export interface ClientLeakListResponse {
   };
 }
 
+export type ClientRoofingPmStatus = ClientLeakStatus;
+
+export interface ClientRoofingPmPhoto {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+  /** Browser-created object URL for the protected image response. */
+  url?: string | null;
+}
+
+export interface ClientRoofingPmRecord {
+  id: string;
+  reference: string;
+  status: ClientRoofingPmStatus;
+  building: {
+    id: string;
+    name: string;
+    address: string | null;
+  } | null;
+  section: {
+    id: string;
+    name: string;
+  } | null;
+  inspectionDate: string | null;
+  inspectorName: string;
+  weather: string | null;
+  roofConditions: unknown;
+  flashingConditions: unknown;
+  wallConditions: unknown;
+  copingConditions: unknown;
+  drainConditions: unknown;
+  comments: string | null;
+  repairsMade: string | null;
+  repairsCount: number;
+  photos: ClientRoofingPmPhoto[];
+  reportedAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface ClientRoofingPmListQuery {
+  search?: string;
+  status?: ClientRoofingPmStatus;
+  buildingId?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ClientRoofingPmListResponse {
+  data: ClientRoofingPmRecord[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export const clientPortalApi = {
   async getOverview(): Promise<ClientPortalOverview> {
     const response = await apiClient.get<ClientPortalOverview>(
@@ -113,6 +172,34 @@ export const clientPortalApi = {
   async getLeakPhoto(reference: string, photoId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       `/client-portal/leaks/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}/content`,
+      { responseType: 'blob' },
+    );
+    return response.data;
+  },
+
+  async listRoofingPms(
+    query: ClientRoofingPmListQuery = {},
+  ): Promise<ClientRoofingPmListResponse> {
+    const response = await apiClient.get<ClientRoofingPmListResponse>(
+      '/client-portal/roofing-pms',
+      { params: query },
+    );
+    return response.data;
+  },
+
+  async getRoofingPm(reference: string): Promise<ClientRoofingPmRecord> {
+    const response = await apiClient.get<ClientRoofingPmRecord>(
+      `/client-portal/roofing-pms/${encodeURIComponent(reference)}`,
+    );
+    return response.data;
+  },
+
+  async getRoofingPmPhoto(
+    reference: string,
+    photoId: string,
+  ): Promise<Blob> {
+    const response = await apiClient.get<Blob>(
+      `/client-portal/roofing-pms/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}/content`,
       { responseType: 'blob' },
     );
     return response.data;

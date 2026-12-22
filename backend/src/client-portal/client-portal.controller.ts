@@ -19,6 +19,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { ClientPortalService } from './client-portal.service';
+import { ClientRoofingPmService } from './client-roofing-pm.service';
 
 @ApiTags('Client Portal')
 @ApiBearerAuth()
@@ -29,6 +30,8 @@ export class ClientPortalController {
   constructor(
     @Inject(ClientPortalService)
     private readonly clientPortalService: ClientPortalService,
+    @Inject(ClientRoofingPmService)
+    private readonly clientRoofingPmService: ClientRoofingPmService,
   ) {}
 
   @Get('overview')
@@ -72,6 +75,55 @@ export class ClientPortalController {
     @Res() response: any,
   ) {
     const photo = await this.clientPortalService.getLeakPhotoContent(
+      actor,
+      reference,
+      photoId,
+    );
+
+    response.setHeader('Content-Type', photo.mimeType);
+    response.setHeader('Content-Length', String(photo.size));
+    response.setHeader(
+      'Content-Disposition',
+      `inline; filename="${photo.filename.replace(/["\\\r\n]/g, '_')}"`,
+    );
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.send(Buffer.from(photo.data));
+  }
+
+  @Get('roofing-pms')
+  @ApiOperation({
+    summary: 'List Roofing PM inspections belonging to the authenticated Client',
+  })
+  listRoofingPms(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query() query: Record<string, string | undefined>,
+  ) {
+    return this.clientRoofingPmService.list(actor, query);
+  }
+
+  @Get('roofing-pms/:reference')
+  @ApiOperation({
+    summary: 'Get one Client-owned Roofing PM inspection without internal staff notes',
+  })
+  getRoofingPm(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('reference') reference: string,
+  ) {
+    return this.clientRoofingPmService.get(actor, reference);
+  }
+
+  @Get('roofing-pms/:reference/photos/:photoId/content')
+  @ApiOperation({
+    summary: 'Read a Roofing PM inspection photo after Client ownership validation',
+  })
+  async roofingPmPhotoContent(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('reference') reference: string,
+    @Param('photoId') photoId: string,
+    @Res() response: any,
+  ) {
+    const photo = await this.clientRoofingPmService.getPhotoContent(
       actor,
       reference,
       photoId,
