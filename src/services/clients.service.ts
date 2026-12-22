@@ -75,6 +75,8 @@ export const clientsApi = {
       message: string;
     }>(
       `/clients/${encodeURIComponent(id)}/send-reset-link`,
+      undefined,
+      { timeout: 60_000 }, // email bhejne mein 10s se zyada lag sakta hai
     );
 
     return response.data;

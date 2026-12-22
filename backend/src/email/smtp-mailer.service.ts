@@ -127,7 +127,12 @@ export class SmtpMailerService {
     expiresAt: Date;
   }): Promise<void> {
     if (!this.isConfigured()) {
-      throw new Error('Brevo SMTP is not configured. Add the SMTP settings and sender details to the backend environment.');
+      const missing = [
+        ['BREVO_SMTP_LOGIN', this.login],
+        ['BREVO_SMTP_KEY', this.key],
+        ['BREVO_SENDER_EMAIL', this.senderEmail],
+      ].filter(([, value]) => !value).map(([name]) => name);
+      throw new Error(`SMTP is not configured. Missing in backend/.env: ${missing.join(', ')}`);
     }
     if (![465, 587, 2525].includes(this.port)) {
       throw new Error('BREVO_SMTP_PORT must be 465, 587, or 2525.');
