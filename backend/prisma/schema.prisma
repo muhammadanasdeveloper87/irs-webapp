@@ -181,11 +181,38 @@ model Building {
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
-  roofSections RoofSection[]
-  hvacUnits    HvacUnit[]
-  jobs         Job[]
+  roofSections        RoofSection[]
+  hvacUnits           HvacUnit[]
+  jobs                Job[]
+  roofDiagram         BuildingRoofDiagram?
+  roofDiagramVersions BuildingRoofDiagramVersion[]
 
   @@index([clientId])
+}
+
+model BuildingRoofDiagram {
+  id         String   @id @default(uuid())
+  buildingId String   @unique
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  data       Bytes    @db.ByteA
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model BuildingRoofDiagramVersion {
+  id         String   @id @default(uuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  data       Bytes    @db.ByteA
+  replacedAt DateTime @default(now())
+
+  @@index([buildingId, replacedAt])
 }
 
 model RoofSection {
@@ -252,40 +279,41 @@ model JobSequence {
 }
 
 model Job {
-  id                String                   @id @default(uuid())
-  reference         String                   @unique
-  type              JobType
-  projectName       String
-  buildingId        String?
-  building          Building?                @relation(fields: [buildingId], references: [id], onDelete: Restrict)
-  clientId          String?
-  client            Client?                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  status            JobStatus                @default(NEW)
-  source            JobSource                @default(ADMIN)
-  isAllTeam         Boolean                  @default(true)
-  reporterName      String
-  reporterRole      String
-  reporterInitials  String
-  description       String
-  workNote          String                   @default("")
-  createdById       String?
-  createdByName     String?
-  completedAt       DateTime?
-  completedById     String?
-  completedByName   String?
-  archivedAt        DateTime?
-  createdAt         DateTime                 @default(now())
-  updatedAt         DateTime                 @updatedAt
-  assignments       JobAssignment[]
-  diary             JobDiary[]
-  notes             JobNote[]
-  photos            JobPhoto[]
-  attachments       JobAttachment[]
-  approvalDecisions JobApproval[]
-  leakDetails       LeakReportDetails?
-  roofingPmDetails  RoofingPmDetails?
-  hvacPmVisit       HvacPmVisit?
-  customDetails     CustomAssignmentDetails?
+  id                     String                   @id @default(uuid())
+  reference              String                   @unique
+  type                   JobType
+  projectName            String
+  buildingId             String?
+  building               Building?                @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  clientId               String?
+  client                 Client?                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  status                 JobStatus                @default(NEW)
+  source                 JobSource                @default(ADMIN)
+  custodianSubmissionKey String?                  @unique
+  isAllTeam              Boolean                  @default(true)
+  reporterName           String
+  reporterRole           String
+  reporterInitials       String
+  description            String
+  workNote               String                   @default("")
+  createdById            String?
+  createdByName          String?
+  completedAt            DateTime?
+  completedById          String?
+  completedByName        String?
+  archivedAt             DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  assignments            JobAssignment[]
+  diary                  JobDiary[]
+  notes                  JobNote[]
+  photos                 JobPhoto[]
+  attachments            JobAttachment[]
+  approvalDecisions      JobApproval[]
+  leakDetails            LeakReportDetails?
+  roofingPmDetails       RoofingPmDetails?
+  hvacPmVisit            HvacPmVisit?
+  customDetails          CustomAssignmentDetails?
 
   @@index([type])
   @@index([status])
@@ -337,16 +365,17 @@ model JobNote {
 }
 
 model JobPhoto {
-  id        String           @id @default(uuid())
-  jobId     String
-  job       Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  filename  String
-  mimeType  String
-  category  JobPhotoCategory @default(REPORT)
-  size      Int
-  data      Bytes            @db.ByteA
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id                 String           @id @default(uuid())
+  jobId              String
+  job                Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  filename           String
+  mimeType           String
+  category           JobPhotoCategory @default(REPORT)
+  custodianUploadKey String?          @unique
+  size               Int
+  data               Bytes            @db.ByteA
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   @@index([jobId, createdAt])
 }
