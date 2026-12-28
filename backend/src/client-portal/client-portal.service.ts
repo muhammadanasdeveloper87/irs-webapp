@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 interface ClientLeakListQuery {
   search?: string;
@@ -25,10 +26,11 @@ interface ClientLeakListQuery {
 }
 
 const CLIENT_LEAK_STATUS_LABEL: Record<JobStatus, string> = {
-  NEW: 'New',
+  NEW: 'Reported',
   IN_PROGRESS: 'In Progress',
-  NEEDS_APPROVAL: 'Needs Approval',
+  NEEDS_APPROVAL: 'Reported',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Reported',
 };
 
 const clientLeakSelect = {
@@ -88,7 +90,10 @@ type ClientLeakJob = Prisma.JobGetPayload<{
 
 @Injectable()
 export class ClientPortalService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(S3StorageService) private readonly storage: S3StorageService,
+  ) {}
 
   /**
    * Resolve the Client from the authenticated account only. Never accept a
@@ -166,17 +171,20 @@ export class ClientPortalService {
     const normalized = value.trim().toLowerCase();
     const values: Record<string, JobStatus> = {
       new: JobStatus.NEW,
+      reported: JobStatus.NEW,
       in_progress: JobStatus.IN_PROGRESS,
       'in progress': JobStatus.IN_PROGRESS,
       needs_approval: JobStatus.NEEDS_APPROVAL,
       'needs approval': JobStatus.NEEDS_APPROVAL,
+      cancelled_by_worker: JobStatus.NEW,
+      'cancelled by worker': JobStatus.NEW,
       completed: JobStatus.COMPLETED,
     };
 
     const status = values[normalized];
     if (!status) {
       throw new BadRequestException(
-        'status must be New, In Progress, Needs Approval, or Completed.',
+        'status must be Reported, In Progress, or Completed.',
       );
     }
 
@@ -328,7 +336,10 @@ export class ClientPortalService {
     ];
 
     if (query.status) {
-      conditions.push({ status: this.parseLeakStatus(query.status) });
+      const parsedStatus = this.parseLeakStatus(query.status);
+      conditions.push(parsedStatus === JobStatus.NEW
+        ? { status: { in: [JobStatus.NEW, JobStatus.NEEDS_APPROVAL, JobStatus.CANCELLED_BY_WORKER] } }
+        : { status: parsedStatus });
     }
 
     if (query.buildingId) {
@@ -436,11 +447,14 @@ export class ClientPortalService {
         filename: true,
         mimeType: true,
         size: true,
+        storageKey: true,
         data: true,
       },
     });
 
     if (!photo) throw new NotFoundException('Leak photo not found.');
-    return photo;
+    const data = photo.storageKey ? await this.storage.getObject(photo.storageKey) : photo.data ? Buffer.from(photo.data) : null;
+    if (!data) throw new NotFoundException('Leak photo content is unavailable.');
+    return { filename: photo.filename, mimeType: photo.mimeType, size: photo.size, data };
   }
 }

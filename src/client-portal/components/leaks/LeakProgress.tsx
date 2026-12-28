@@ -5,7 +5,6 @@ import type { ClientLeakStatus } from '@/services/client-portal.service';
 const STEPS = [
   'Reported',
   'In Progress',
-  'Needs Approval',
   'Completed',
 ] as const;
 
@@ -25,17 +24,9 @@ const PENDING: StepTone = {
 
 function stepStyle(index: number, status: ClientLeakStatus): StepTone {
   if (status === 'Completed') return DONE;
+  if (status === 'Reported') return index === 0 ? CURRENT : PENDING;
   if (index === 0) return DONE;
-  if (status === 'New') return PENDING;
-  if (status === 'In Progress') {
-    if (index === 1) return CURRENT;
-    return PENDING;
-  }
-  if (status === 'Needs Approval') {
-    if (index === 1) return DONE;
-    if (index === 2) return CURRENT;
-    return PENDING;
-  }
+  if (index === 1) return CURRENT;
   return PENDING;
 }
 
@@ -48,7 +39,7 @@ export default function LeakProgress({
     <Card className="!rounded-2xl px-3 pb-6 pt-6 sm:px-5">
       <ol
         aria-label={`Leak progress: ${status}`}
-        className="grid grid-cols-4 gap-2 sm:gap-3"
+        className="grid grid-cols-3 gap-2 sm:gap-3"
       >
         {STEPS.map((step, index) => {
           const style = stepStyle(index, status);

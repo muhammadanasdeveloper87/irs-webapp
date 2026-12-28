@@ -93,7 +93,8 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
   const noteForm = useForm<{ note: string }>({ defaultValues: { note: '' } });
 
   const isAdmin = role === 'Admin';
-  const canAssign = role === 'Admin' || role === 'Manager';
+  const canAssign = role === 'Admin';
+  const canClaim = role === 'Manager' || role === 'Worker';
   const isArchived = Boolean(job?.archivedAt);
   const maxReportPhotos = job?.type === 'Leak' ? 10 : 200;
   const maxWorkPhotos = 200;
@@ -191,6 +192,29 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
     });
     return () => { cancelled = true; createdUrls.forEach((url) => URL.revokeObjectURL(url)); };
   }, [job?.photos, reference]);
+
+  const handleClaimJob = async () => {
+    if (!job || !canClaim || saving || isArchived) return;
+    setSaving(true);
+    try {
+      const updated = await jobsApi.claim(job.reference);
+      setJob(updated);
+      showNotification({ status: 'success', title: 'Job claimed', message: role === 'Manager' ? 'You claimed the Manager slot. A Technician can still claim the Technician slot separately.' : 'You are now the assigned Technician. Other Technicians can no longer claim this job.' });
+    } catch (error) { handleJobActionError(error, 'Job claim failed'); }
+    finally { setSaving(false); }
+  };
+
+  const handleCancelByWorker = async () => {
+    if (!job || role !== 'Worker' || !job.assigned.some((member) => member.id === currentUserId) || saving || isArchived) return;
+    if (!window.confirm(`Mark ${job.reference} as Cancelled By Worker? The Client Portal will continue to show it as Reported.`)) return;
+    setSaving(true);
+    try {
+      const updated = await jobsApi.updateStatus(job.reference, 'Cancelled By Worker');
+      setJob(updated); setSelectedStatus(updated.status);
+      showNotification({ status: 'success', title: 'Job cancelled', message: `${job.reference} was marked Cancelled By Worker.` });
+    } catch (error) { handleJobActionError(error, 'Cancellation failed'); }
+    finally { setSaving(false); }
+  };
 
   const handleStatusSave = async () => {
     if (!job || isArchived || saving) return;
@@ -375,19 +399,23 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
   };
 
   const toggleAssignee = (memberId: string, checked: boolean) => {
-    setSelectedAssigneeIds((current) => checked
-      ? [...new Set([...current, memberId])]
-      : current.filter((id) => id !== memberId));
+    setSelectedAssigneeIds(checked ? [memberId] : []);
   };
 
   const openAssign = () => {
     if (!job || isArchived || !canAssign) return;
-    setSelectedAssigneeIds(job.assigned.map((member) => member.id));
+    setSelectedAssigneeIds(job.assigned.slice(0, 1).map((member) => member.id));
     setAssignOpen(true);
   };
 
   const handleReassign = async () => {
-    if (!job || isArchived || saving || !canAssign || selectedAssigneeIds.length === 0) return;
+    if (!job || isArchived || saving || !canAssign || selectedAssigneeIds.length !== 1) return;
+    const nextMember = teamMembers.find((member) => member.id === selectedAssigneeIds[0]);
+    const previousMember = job.assigned[0];
+    if (previousMember && nextMember && previousMember.id !== nextMember.id) {
+      const confirmed = window.confirm(`Transfer ${job.reference} from ${previousMember.name} to ${nextMember.name}? ${previousMember.name} will be removed and ${nextMember.name} will become the assigned Technician.`);
+      if (!confirmed) return;
+    }
     setSaving(true);
     try {
       const updated = await jobsApi.assign(job.reference, selectedAssigneeIds, false);
@@ -478,6 +506,8 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+            {canClaim && !isArchived && job.status !== 'Completed' && job.status !== 'Cancelled By Worker' && ((role === 'Manager' && !job.managerId) || (role === 'Worker' && job.isAllTeam && job.assigned.length === 0)) && <ActionButton label={role === 'Manager' ? 'Claim as Manager' : 'Claim as Technician'} variant="secondary" onClick={() => void handleClaimJob()} isLoading={saving} />}
+            {role === 'Worker' && !isArchived && job.assigned.some((member) => member.id === currentUserId) && job.status !== 'Completed' && job.status !== 'Cancelled By Worker' && <ActionButton label="Cancel job" variant="danger" onClick={() => void handleCancelByWorker()} isLoading={saving} />}
           {canAssign && !isArchived && <ActionButton label="Reassign" variant="secondary" onClick={openAssign} />}
           {isAdmin && (isArchived
             ? <ActionButton label="Restore" variant="secondary" onClick={() => void handleRestore()} />
@@ -629,10 +659,11 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
           <Card padding="p-6">
             <div className="mb-4 flex items-center justify-between"><h2 className="text-base font-bold text-slate-900">Assigned to</h2>{canAssign && !isArchived && <button type="button" onClick={openAssign} className="cursor-pointer text-xs font-semibold text-[#0ea5e9] hover:underline">Change</button>}</div>
             {job.isAllTeam ? (
-              <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4"><p className="font-bold text-sky-800">All Team</p><p className="mt-1 text-xs text-sky-700">Every active Worker can see this job.</p></div>
+              <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4"><p className="font-bold text-sky-800">Technician slot: open</p><p className="mt-1 text-xs text-sky-700">Available for one Technician to claim.</p></div>
             ) : (
               <div className="space-y-3">{job.assigned.map((member) => <div key={member.id} className="flex items-center gap-3"><Avatar name={member.name} initials={member.initials} color={member.color || 'brand'} /><span className="text-sm font-bold text-slate-900">{member.name}</span></div>)}</div>
             )}
+            <div className="mt-3 border-t border-slate-100 pt-3 text-sm"><span className="font-medium text-slate-500">Manager</span><p className="mt-1 font-bold text-slate-900">{job.manager?.name || 'Unclaimed'}</p></div>
           </Card>
 
           <Card padding="p-6">
@@ -684,7 +715,7 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
       {canAssign && (
         <ModalButton open={assignOpen} setOpen={setAssignOpen} title="Assign Job">
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">Choose one or more active Technicians. Changing assignment never changes the job status.</p>
+            <p className="text-xs text-slate-500">Choose one active Technician. A transfer replaces the previous Technician and does not change the Manager slot or job status.</p>
             <div className="space-y-2">
               {teamMembers.map((member) => (
                 <label key={member.id} className="flex w-full items-center justify-between rounded-2xl border border-slate-200 p-3 text-left transition-colors hover:bg-slate-50">
@@ -696,7 +727,7 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
             <ButtonContainer>
               <ActionButton label="Close" variant="secondary" onClick={() => setAssignOpen(false)} disabled={saving} />
               <ActionButton label="Move to All Team" variant="secondary" onClick={() => void handleMoveToAllTeam()} isLoading={saving} />
-              <ActionButton label="Save assignment" onClick={() => void handleReassign()} isLoading={saving} disabled={selectedAssigneeIds.length === 0} />
+              <ActionButton label="Save assignment" onClick={() => void handleReassign()} isLoading={saving} disabled={selectedAssigneeIds.length !== 1} />
             </ButtonContainer>
           </div>
         </ModalButton>

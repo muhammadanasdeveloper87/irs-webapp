@@ -33,6 +33,8 @@ export default function Clientform({
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
       portalStatus: initialClient?.portalStatus ?? 'INVITED',
+      custodianUsername: initialClient?.custodianUsername ?? '',
+      custodianPassword: '',
     },
   });
 
@@ -45,6 +47,8 @@ export default function Clientform({
       email: initialClient?.email ?? '',
       services: initialClient?.services ?? 'ROOFING',
       portalStatus: initialClient?.portalStatus ?? 'INVITED',
+      custodianUsername: initialClient?.custodianUsername ?? '',
+      custodianPassword: '',
     });
   }, [initialClient, form.reset]);
 
@@ -130,10 +134,12 @@ export default function Clientform({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-        <p className="text-xs leading-relaxed text-slate-500">
-          Client and custodian user accounts are managed separately. Passwords are never stored on the Client profile.
-        </p>
+      <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4 space-y-3">
+        <div><h3 className="text-sm font-bold text-slate-800">Custodian portal account</h3><p className="mt-1 text-xs text-slate-500">One custodian login per client. Passwords are securely hashed and never displayed again.</p></div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div><label className={labelClass} htmlFor="custodian-username">Custodian username *</label><input id="custodian-username" {...form.register('custodianUsername', { required: 'Custodian username is required.', maxLength: { value: 120, message: 'Maximum 120 characters.' } })} className={inputClass} autoComplete="off" placeholder="custodian username" />{form.formState.errors.custodianUsername && <p className="mt-1 text-xs text-rose-600">{form.formState.errors.custodianUsername.message}</p>}</div>
+          <div><label className={labelClass} htmlFor="custodian-password">{initialClient?.custodianUsername ? 'New password (optional)' : 'Password *'}</label><input id="custodian-password" type="password" autoComplete="new-password" {...form.register('custodianPassword', { validate: (value) => (initialClient?.custodianUsername && !value) || (value && value.length >= 12) || 'Use at least 12 characters.' })} className={inputClass} placeholder={initialClient?.custodianUsername ? 'Leave blank to keep current password' : 'At least 12 characters'} />{form.formState.errors.custodianPassword && <p className="mt-1 text-xs text-rose-600">{form.formState.errors.custodianPassword.message}</p>}</div>
+        </div>
       </div>
 
       {/* <div className="flex justify-end gap-3 pt-2">

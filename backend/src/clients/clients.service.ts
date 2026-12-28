@@ -402,13 +402,15 @@ export class ClientsService {
               buildings: true,
             },
           },
+          users: { where: { role: Role.CUSTODIAN }, select: { username: true }, take: 1 },
         },
       }),
     ]);
 
     return {
-      data: clients.map(({ _count, ...client }) => ({
+      data: clients.map(({ _count, users, ...client }) => ({
         ...client,
+        custodianUsername: user.role === Role.ADMIN ? (users[0]?.username ?? null) : null,
         buildingCount: _count.buildings,
       })),
 
@@ -468,8 +470,42 @@ export class ClientsService {
 
     return {
       ...client,
+      custodianUsername: user.role === Role.ADMIN ? await this.custodianUsername(id) : null,
       buildingCount: client.buildings.length,
     };
+  }
+
+
+  private async syncCustodianAccount(clientId: string, body: Record<string, unknown>, creating: boolean) {
+    const usernameInput = body.custodianUsername;
+    const passwordInput = body.custodianPassword;
+    const existing = await this.prisma.user.findFirst({ where: { clientId, role: Role.CUSTODIAN }, select: { id: true, username: true } });
+    if (usernameInput === undefined && passwordInput === undefined) {
+      if (creating) throw new BadRequestException('Custodian username and password are required.');
+      return existing?.username ?? null;
+    }
+    const username = this.optionalText(usernameInput, 'Custodian username', 120)?.toLowerCase();
+    if (!username) throw new BadRequestException('Custodian username is required.');
+    if (passwordInput !== undefined && passwordInput !== null && typeof passwordInput !== 'string') throw new BadRequestException('Custodian password must be text.');
+    const password = typeof passwordInput === 'string' ? passwordInput : '';
+    if (creating && password.length < 12) throw new BadRequestException('Custodian password must be at least 12 characters.');
+    if (password && (password.length < 12 || password.length > 128)) throw new BadRequestException('Custodian password must be between 12 and 128 characters.');
+    const duplicate = await this.prisma.user.findFirst({ where: { ...(existing ? { id: { not: existing.id } } : {}), username: { equals: username, mode: 'insensitive' } }, select: { id: true } });
+    if (duplicate) throw new ConflictException('That custodian username is already in use.');
+    const passwordHash = password ? await hashPassword(password) : undefined;
+    if (existing) {
+      await this.prisma.user.update({ where: { id: existing.id }, data: { username, ...(passwordHash ? { passwordHash } : {}) } });
+      if (passwordHash) await this.prisma.session.updateMany({ where: { userId: existing.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    } else {
+      if (!passwordHash) throw new BadRequestException('Custodian password is required when creating the custodian account.');
+      await this.prisma.user.create({ data: { username, passwordHash, role: Role.CUSTODIAN, name: `${username} Custodian`, clientId, skills: 'All' } });
+    }
+    return username;
+  }
+
+  private async custodianUsername(clientId: string) {
+    const custodian = await this.prisma.user.findFirst({ where: { clientId, role: Role.CUSTODIAN }, select: { username: true } });
+    return custodian?.username ?? null;
   }
 
   // =========================================================
@@ -498,8 +534,16 @@ export class ClientsService {
       );
     }
 
-    const client = await this.prisma.client.create({
-      data,
+    const custodianUsername = this.optionalText(body.custodianUsername, 'Custodian username', 120)?.toLowerCase();
+    if (!custodianUsername) throw new BadRequestException('Custodian username is required.');
+    if (typeof body.custodianPassword !== 'string' || body.custodianPassword.length < 12 || body.custodianPassword.length > 128) throw new BadRequestException('Custodian password must be between 12 and 128 characters.');
+    const custodianPasswordHash = await hashPassword(body.custodianPassword);
+    const duplicateCustodian = await this.prisma.user.findFirst({ where: { username: { equals: custodianUsername, mode: 'insensitive' } }, select: { id: true } });
+    if (duplicateCustodian) throw new ConflictException('That custodian username is already in use.');
+    const client = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.client.create({ data });
+      await tx.user.create({ data: { username: custodianUsername, passwordHash: custodianPasswordHash, role: Role.CUSTODIAN, name: `${custodianUsername} Custodian`, clientId: created.id, skills: 'All' } });
+      return created;
     });
 
     let invitationDelivery:
@@ -525,6 +569,7 @@ export class ClientsService {
 
     return {
       ...client,
+      custodianUsername,
       buildingCount: 0,
       ...(invitationDelivery
         ? { invitationDelivery }
@@ -592,6 +637,7 @@ export class ClientsService {
       where: { id },
       data,
     });
+    const custodianUsername = await this.syncCustodianAccount(id, body, false);
 
     const buildingCount =
       await this.prisma.building.count({
@@ -600,6 +646,7 @@ export class ClientsService {
 
     return {
       ...client,
+      custodianUsername,
       buildingCount,
     };
   }
@@ -1038,9 +1085,14 @@ export class ClientsService {
 
     const archivedAt = new Date();
 
-    await this.prisma.client.update({
-      where: { id },
-      data: { archivedAt },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.client.update({ where: { id }, data: { archivedAt } });
+      const custodians = await tx.user.findMany({ where: { clientId: id, role: Role.CUSTODIAN }, select: { id: true } });
+      const ids = custodians.map((item) => item.id);
+      if (ids.length) {
+        await tx.user.updateMany({ where: { id: { in: ids } }, data: { disabledAt: archivedAt } });
+        await tx.session.updateMany({ where: { userId: { in: ids }, revokedAt: null }, data: { revokedAt: archivedAt } });
+      }
     });
 
     return {
@@ -1069,9 +1121,9 @@ export class ClientsService {
       };
     }
 
-    await this.prisma.client.update({
-      where: { id },
-      data: { archivedAt: null },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.client.update({ where: { id }, data: { archivedAt: null } });
+      await tx.user.updateMany({ where: { clientId: id, role: Role.CUSTODIAN }, data: { disabledAt: null } });
     });
 
     return {

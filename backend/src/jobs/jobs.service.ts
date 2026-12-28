@@ -58,6 +58,7 @@ const STATUS_MAP: Record<string, JobStatus> = {
   'In Progress': JobStatus.IN_PROGRESS,
   'Needs Approval': JobStatus.NEEDS_APPROVAL,
   Completed: JobStatus.COMPLETED,
+  'Cancelled By Worker': JobStatus.CANCELLED_BY_WORKER,
   NEW: JobStatus.NEW,
   IN_PROGRESS: JobStatus.IN_PROGRESS,
   NEEDS_APPROVAL: JobStatus.NEEDS_APPROVAL,
@@ -69,6 +70,7 @@ const STATUS_LABEL: Record<JobStatus, string> = {
   IN_PROGRESS: 'In Progress',
   NEEDS_APPROVAL: 'Needs Approval',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Cancelled By Worker',
 };
 
 const PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);

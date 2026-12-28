@@ -157,6 +157,10 @@ export class JobsController {
     response.setHeader('Content-Length', String(photo.size));
     response.setHeader('Content-Disposition', `inline; filename="${photo.filename.replace(/["\\\r\n]/g, '_')}"`);
     response.setHeader('Cache-Control', 'private, no-store');
+    if (!photo.data) {
+      response.status(404).send('Job photo content is unavailable.');
+      return;
+    }
     response.send(Buffer.from(photo.data));
   }
 }

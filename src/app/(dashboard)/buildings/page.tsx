@@ -133,16 +133,19 @@ export default function BuildingsPage() {
   const openEdit = (building: BuildingRecord) => { setSelectedBuilding(building); setModalOpen(true); };
   const closeModal = () => { if (!saving) setModalOpen(false); };
 
-  const handleSave = async (values: BuildingFormValues) => {
+  const handleSave = async (values: BuildingFormValues, images: File[] = []) => {
     setSaving(true);
     try {
       if (selectedBuilding) {
         const updated = await buildingsApi.update(selectedBuilding.id, values);
-        setBuildings((current) => current.map((building) => building.id === updated.id ? updated : building));
-        setDetailBuilding((current) => current?.id === updated.id ? updated : current);
-        showNotification({ status: 'success', title: 'Building updated', message: `${updated.name} has been updated.` });
+        if (images.length) await buildingsApi.uploadImages(updated.id, images);
+        const latest = images.length ? await buildingsApi.get(updated.id) : updated;
+        setBuildings((current) => current.map((building) => building.id === latest.id ? latest : building));
+        setDetailBuilding((current) => current?.id === latest.id ? latest : current);
+        showNotification({ status: 'success', title: 'Building updated', message: `${latest.name} has been updated.` });
       } else {
         const created = await buildingsApi.create(values);
+        if (images.length) await buildingsApi.uploadImages(created.id, images);
         showNotification({ status: 'success', title: 'Building created', message: `${created.name} has been added.` });
         setStatusTab('active');
         setSearch('');

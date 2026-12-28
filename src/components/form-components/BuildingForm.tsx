@@ -9,7 +9,7 @@ import { buildingsApi, getApiErrorMessage, type BuildingFormValues, type Buildin
 interface BuildingFormProps {
   initialBuilding: BuildingRecord | null;
   clients: ClientRecord[];
-  onSubmit: (values: BuildingFormValues) => Promise<void>;
+  onSubmit: (values: BuildingFormValues, images: File[]) => Promise<void>;
   onCancel: () => void;
   isSubmitting: boolean;
 }
@@ -98,9 +98,12 @@ export default function BuildingForm({ initialBuilding, clients, onSubmit, onCan
     },
   });
   const selectedType = form.watch('type');
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [imageError, setImageError] = useState('');
+  const existingImageCount = initialBuilding?.images?.length ?? 0;
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={form.handleSubmit((values) => onSubmit(values, selectedImages))} className="space-y-5">
       <div>
         <label className={labelClassName} htmlFor="building-name">Building name *</label>
         <input id="building-name" {...form.register('name', { required: 'Building name is required.', maxLength: { value: 160, message: 'Use 160 characters or fewer.' } })} className={fieldClassName} placeholder="e.g. Harbor Plaza" disabled={isSubmitting} />
@@ -128,6 +131,14 @@ export default function BuildingForm({ initialBuilding, clients, onSubmit, onCan
           {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
         </select>
         <p className="mt-1 text-xs text-slate-400">Only active clients can be linked to a building.</p>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+        <div><p className="text-sm font-bold text-slate-800">Building photos</p><p className="mt-1 text-xs text-slate-500">Optional · JPG, PNG or WEBP · max 500 KB each · up to 10 photos per building. Photos are shown in the Client Portal gallery. Existing: {existingImageCount}/10.</p></div>
+        {initialBuilding?.images?.length ? <ul className="space-y-1 text-xs text-slate-600">{initialBuilding.images.map((image) => <li key={image.id}>✓ {image.filename}</li>)}</ul> : null}
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={isSubmitting || existingImageCount + selectedImages.length >= 10} onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ''; const valid = files.every((file) => ['image/jpeg','image/png','image/webp'].includes(file.type) && file.size <= 500 * 1024); if (!valid) { setImageError('Use JPG, PNG or WEBP images up to 500 KB each.'); return; } if (existingImageCount + selectedImages.length + files.length > 10) { setImageError('A building can have at most 10 images.'); return; } setImageError(''); setSelectedImages((current) => [...current, ...files]); }} className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-sky-600 file:px-4 file:py-2 file:text-xs file:font-bold file:text-white" />
+        {selectedImages.length > 0 && <p className="text-xs text-slate-600">New uploads: {selectedImages.map((file) => file.name).join(', ')}</p>}
+        {imageError && <p role="alert" className="text-xs text-rose-600">{imageError}</p>}
       </div>
 
       {initialBuilding && selectedType !== 'HVAC' && <RoofDiagramUpload building={initialBuilding} />}

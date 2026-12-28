@@ -18,9 +18,8 @@ import type {
 
 const ROWS_PER_PAGE = 6;
 const STATUSES: ClientRoofingPmStatus[] = [
-  'New',
+  'Reported',
   'In Progress',
-  'Needs Approval',
   'Completed',
 ];
 

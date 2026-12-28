@@ -23,9 +23,8 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap' });
 
 const ROWS_PER_PAGE = 6;
 const STATUSES: ClientLeakStatus[] = [
-  'New',
+  'Reported',
   'In Progress',
-  'Needs Approval',
   'Completed',
 ];
 

@@ -47,6 +47,7 @@ const STATUS_LABEL: Record<JobStatus, string> = {
   IN_PROGRESS: 'In Progress',
   NEEDS_APPROVAL: 'Needs Approval',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Cancelled by worker',
 };
 
 const DECISION_LABEL: Record<DecisionInput, string> = {

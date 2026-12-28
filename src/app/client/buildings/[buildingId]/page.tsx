@@ -7,13 +7,36 @@ import { FiArrowLeft, FiHome, FiWind } from "react-icons/fi";
 
 import Card from "@/client-portal/components/card/Card";
 import NoticeCard from "@/client-portal/components/card/NoticeCard";
-import RoofImage from "@/client-portal/components/buildings/RoofImage";
 import SectionsTable from "@/client-portal/components/buildings/SectionsTable";
 import {
   buildingsApi,
   getApiErrorMessage,
   type BuildingRecord,
 } from "@/services/buildings.service";
+
+
+function BuildingImageGallery({ building }: { building: BuildingRecord }) {
+  const [activeId, setActiveId] = useState(building.images?.[0]?.id ?? '');
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let cancelled = false;
+    const created: string[] = [];
+    Promise.all((building.images ?? []).map(async (item) => {
+      try {
+        const blob = await buildingsApi.getImage(building.id, item.id);
+        const url = URL.createObjectURL(blob);
+        if (cancelled) { URL.revokeObjectURL(url); return [item.id, ''] as const; }
+        created.push(url);
+        return [item.id, url] as const;
+      } catch { return [item.id, ''] as const; }
+    })).then((entries) => { if (!cancelled) setUrls(Object.fromEntries(entries.filter(([, url]) => Boolean(url)))); });
+    return () => { cancelled = true; created.forEach((url) => URL.revokeObjectURL(url)); };
+  }, [building.id, building.images]);
+  useEffect(() => { if (!building.images?.some((image) => image.id === activeId)) setActiveId(building.images?.[0]?.id ?? ''); }, [building.images, activeId]);
+  if (!building.images?.length) return <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-400">No building photos have been added yet.</div>;
+  const active = building.images.find((image) => image.id === activeId) ?? building.images[0];
+  return <section className="space-y-3" aria-label="Building photos"><div className="overflow-hidden rounded-2xl bg-slate-100"><div className="aspect-[16/9] w-full">{urls[active.id] ? <img src={urls[active.id]} alt={`${building.name} - ${active.filename}`} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm text-slate-400">Loading building photo…</div>}</div></div><div className="flex gap-2 overflow-x-auto pb-1">{building.images.map((image, index) => <button key={image.id} type="button" onClick={() => setActiveId(image.id)} aria-label={`Show building photo ${index + 1}`} aria-pressed={active.id === image.id} className={`size-16 shrink-0 overflow-hidden rounded-xl border-2 ${active.id === image.id ? 'border-sky-500' : 'border-transparent opacity-75'}`}>{urls[image.id] ? <img src={urls[image.id]} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center bg-slate-100 text-xs text-slate-400">{index + 1}</span>}</button>)}</div></section>;
+}
 
 function buildingTypeLabel(type: BuildingRecord["type"]): string {
   switch (type) {
@@ -123,6 +146,8 @@ export default function BuildingDetailsPage() {
           </span>
         </div>
 
+        <BuildingImageGallery building={building} />
+
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-[#f3f7fa] p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#647482]">
@@ -155,10 +180,6 @@ export default function BuildingDetailsPage() {
           </div>
         )}
 
-        <RoofImage
-          buildingName={building.name}
-          sections={building.roofSections.map((section) => section.label)}
-        />
       </Card>
 
       <div className="min-w-0 space-y-4 sm:space-y-5">

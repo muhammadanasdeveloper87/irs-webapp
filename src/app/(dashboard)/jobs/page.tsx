@@ -215,7 +215,7 @@ export default function JobsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Jobs</h1>
-          <p className="mt-1 text-sm text-slate-500 font-medium">Shared work queue · All Team and individual assignments</p>
+          <p className="mt-1 text-sm text-slate-500 font-medium">Shared team queue · Managers and Technicians claim their own role slots</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {isAdmin && <ActionButton label={isArchivedView ? 'Active jobs' : 'Archived'} variant="secondary" className="rounded-full shadow-sm" onClick={() => setIsArchivedView((current) => !current)} />}

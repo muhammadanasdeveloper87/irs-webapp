@@ -2,9 +2,8 @@ import React from 'react';
 import type { ClientLeakStatus } from '@/services/client-portal.service';
 
 const TONES: Record<ClientLeakStatus, string> = {
-  New: 'bg-[#e3f4fd] text-[#0b86c9]',
+  Reported: 'bg-[#e3f4fd] text-[#0b86c9]',
   'In Progress': 'bg-[#fdf0d5] text-[#a86800]',
-  'Needs Approval': 'bg-[#f3eafd] text-[#7542a8]',
   Completed: 'bg-[#dcf6e8] text-[#13854f]',
 };
 

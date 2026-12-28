@@ -19,6 +19,7 @@ export interface ClientRecord {
   phone: string | null;
   services: ClientServiceType;
   portalStatus: ClientPortalStatus;
+  custodianUsername?: string | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -34,6 +35,8 @@ export interface ClientFormValues {
   email: string;
   services: ClientServiceType;
   portalStatus: ClientPortalStatus;
+  custodianUsername: string;
+  custodianPassword: string;
 }
 
 export interface ClientListQuery {
@@ -60,7 +63,11 @@ export const clientsApi = {
     return response.data;
   },
   async create(values: ClientFormValues): Promise<ClientRecord> {
-    const response = await apiClient.post<ClientRecord>('/clients', values);
+    // Client creation also creates the linked Custodian account and sends the
+    // password-setup email, so allow more than the global 10-second API timeout.
+    const response = await apiClient.post<ClientRecord>('/clients', values, {
+      timeout: 60_000,
+    });
     return response.data;
   },
   async update(id: string, values: ClientFormValues): Promise<ClientRecord> {
