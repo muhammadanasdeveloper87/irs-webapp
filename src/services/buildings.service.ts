@@ -20,6 +20,14 @@ export interface BuildingRoofSection {
   notes: string | null;
 }
 
+export interface BuildingImageRecord {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+}
+
 export interface BuildingRecord {
   id: string;
   clientId: string | null;
@@ -31,6 +39,7 @@ export interface BuildingRecord {
   createdAt: string;
   updatedAt: string;
   roofSections: BuildingRoofSection[];
+  images: BuildingImageRecord[];
   roofSectionCount: number;
   hvacUnitCount: number;
   totalRoofAreaSqFt: number;
@@ -77,6 +86,22 @@ export const buildingsApi = {
   async update(id: string, values: BuildingFormValues): Promise<BuildingRecord> {
     const response = await apiClient.patch<BuildingRecord>(`/buildings/${encodeURIComponent(id)}`, { ...values, clientId: values.clientId || null });
     return response.data;
+  },
+
+  async uploadImages(id: string, files: File[]): Promise<BuildingImageRecord[]> {
+    const form = new FormData();
+    files.forEach((file) => form.append('images', file));
+    const response = await apiClient.post<BuildingImageRecord[]>(`/buildings/${encodeURIComponent(id)}/images`, form);
+    return response.data;
+  },
+
+  async getImage(id: string, imageId: string): Promise<Blob> {
+    const response = await apiClient.get<Blob>(`/buildings/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}/content`, { responseType: 'blob' });
+    return response.data;
+  },
+
+  async deleteImage(id: string, imageId: string): Promise<void> {
+    await apiClient.delete(`/buildings/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}`);
   },
 
   async getRoofDiagram(id: string): Promise<Blob> {

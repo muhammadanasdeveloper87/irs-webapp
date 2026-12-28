@@ -16,18 +16,15 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
-function isDone(index: number, status: ClientRoofingPmRecord['status']): boolean {
-  if (status === 'Completed') return true;
-  if (index === 0) return true;
-  if (status === 'Needs Approval') return index < 2;
-  return false;
-}
+type StepTone = { bar: string; text: string };
+const DONE: StepTone = { bar: 'bg-[#22b56c]', text: 'text-[#22b56c]' };
+const CURRENT: StepTone = { bar: 'bg-[#ffd27a]', text: 'text-[#a86800]' };
+const PENDING: StepTone = { bar: 'bg-[#9aa7b1]', text: 'text-[#9aa7b1]' };
 
-function isCurrent(index: number, status: ClientRoofingPmRecord['status']): boolean {
-  if (status === 'New') return index === 1;
-  if (status === 'In Progress') return index === 1;
-  if (status === 'Needs Approval') return index === 2;
-  return false;
+function stepStyle(index: number, status: ClientRoofingPmRecord['status']): StepTone {
+  if (status === 'Completed') return DONE;
+  if (status === 'Reported') return index === 0 ? CURRENT : PENDING;
+  return index === 0 ? DONE : index === 1 ? CURRENT : PENDING;
 }
 
 export default function PmProgress({
@@ -36,10 +33,9 @@ export default function PmProgress({
   pm: ClientRoofingPmRecord;
 }) {
   const steps = [
-    { title: 'Inspection created', detail: formatDate(pm.reportedAt) },
-    { title: 'Inspection in progress', detail: pm.status === 'New' ? 'Awaiting progress update' : pm.status === 'In Progress' ? 'Current stage' : 'Progress stage passed' },
-    { title: 'Needs approval', detail: pm.status === 'Needs Approval' ? 'Current stage' : 'No approval timestamp recorded' },
-    { title: 'Inspection completed', detail: formatDate(pm.completedAt) },
+    { title: 'Reported', detail: formatDate(pm.reportedAt) },
+    { title: 'In Progress', detail: pm.status === 'Reported' ? 'Awaiting progress update' : pm.status === 'In Progress' ? 'Current stage' : 'Progress stage passed' },
+    { title: 'Completed', detail: formatDate(pm.completedAt) },
   ];
 
   return (
@@ -53,19 +49,16 @@ export default function PmProgress({
 
       <ol className="mt-4 space-y-4">
         {steps.map((step, index) => {
-          const done = isDone(index, pm.status);
-          const current = isCurrent(index, pm.status);
+          const tone = stepStyle(index, pm.status);
 
           return (
             <li key={step.title} className="flex items-start gap-3">
               <span
                 aria-hidden
-                className={`mt-1 size-3 shrink-0 rounded-full ${
-                  done ? 'bg-[#22b56c]' : current ? 'bg-[#f5b642]' : 'bg-[#d7e0e7]'
-                }`}
+                className={`mt-1 size-3 shrink-0 rounded-full ${tone.bar}`}
               />
               <div className="min-w-0">
-                <p className="text-[13px] font-bold leading-[18px] text-[#12202b]">
+                <p className={`text-[13px] font-bold leading-[18px] ${tone.text}`}>
                   {step.title}
                 </p>
                 <p className="text-xs leading-4 text-[#6b7a8a]">

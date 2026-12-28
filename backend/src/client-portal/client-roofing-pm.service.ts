@@ -24,10 +24,11 @@ interface ClientRoofingPmListQuery {
 }
 
 const CLIENT_PM_STATUS_LABEL: Record<JobStatus, string> = {
-  NEW: 'New',
+  NEW: 'Reported',
   IN_PROGRESS: 'In Progress',
-  NEEDS_APPROVAL: 'Needs Approval',
+  NEEDS_APPROVAL: 'Reported',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Reported',
 };
 
 // Deliberately selects only the Client-facing Roofing PM fields. Staff diary,
@@ -166,17 +167,20 @@ export class ClientRoofingPmService {
     const normalized = value.trim().toLowerCase();
     const values: Record<string, JobStatus> = {
       new: JobStatus.NEW,
+      reported: JobStatus.NEW,
       in_progress: JobStatus.IN_PROGRESS,
       'in progress': JobStatus.IN_PROGRESS,
       needs_approval: JobStatus.NEEDS_APPROVAL,
       'needs approval': JobStatus.NEEDS_APPROVAL,
+      cancelled_by_worker: JobStatus.NEW,
+      'cancelled by worker': JobStatus.NEW,
       completed: JobStatus.COMPLETED,
     };
 
     const status = values[normalized];
     if (!status) {
       throw new BadRequestException(
-        'status must be New, In Progress, Needs Approval, or Completed.',
+        'status must be Reported, In Progress, or Completed.',
       );
     }
 
@@ -245,7 +249,10 @@ export class ClientRoofingPmService {
     ];
 
     if (query.status) {
-      conditions.push({ status: this.parseStatus(query.status) });
+      const parsedStatus = this.parseStatus(query.status);
+      conditions.push(parsedStatus === JobStatus.NEW
+        ? { status: { in: [JobStatus.NEW, JobStatus.NEEDS_APPROVAL, JobStatus.CANCELLED_BY_WORKER] } }
+        : { status: parsedStatus });
     }
 
     if (query.buildingId) {

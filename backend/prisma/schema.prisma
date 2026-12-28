@@ -58,6 +58,7 @@ enum JobStatus {
   IN_PROGRESS
   NEEDS_APPROVAL
   COMPLETED
+  CANCELLED_BY_WORKER
 }
 
 enum JobPhotoCategory {
@@ -132,6 +133,7 @@ model User {
   updatedAt          DateTime        @updatedAt
   sessions           Session[]
   jobAssignments     JobAssignment[]
+  managerJobs        Job[]            @relation("JobManager")
   approvalDecisions  JobApproval[]
 
   @@index([clientId])
@@ -186,8 +188,22 @@ model Building {
   jobs                Job[]
   roofDiagram         BuildingRoofDiagram?
   roofDiagramVersions BuildingRoofDiagramVersion[]
+  images              BuildingImage[]
 
   @@index([clientId])
+}
+
+model BuildingImage {
+  id         String   @id @default(uuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  data       Bytes    @db.ByteA
+  createdAt  DateTime @default(now())
+
+  @@index([buildingId, createdAt])
 }
 
 model BuildingRoofDiagram {
@@ -291,6 +307,8 @@ model Job {
   source                 JobSource                @default(ADMIN)
   custodianSubmissionKey String?                  @unique
   isAllTeam              Boolean                  @default(true)
+  managerId              String?
+  manager                User?                    @relation("JobManager", fields: [managerId], references: [id], onDelete: SetNull)
   reporterName           String
   reporterRole           String
   reporterInitials       String
@@ -322,6 +340,7 @@ model Job {
   @@index([archivedAt])
   @@index([createdAt])
   @@index([isAllTeam])
+  @@index([managerId])
 }
 
 model JobAssignment {
@@ -332,6 +351,7 @@ model JobAssignment {
   assignedAt DateTime @default(now())
 
   @@id([jobId, userId])
+  @@unique([jobId])
   @@index([userId])
 }
 

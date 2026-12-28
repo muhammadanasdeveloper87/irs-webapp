@@ -2,7 +2,7 @@ import { apiClient, getApiErrorMessage } from '@/services/auth.service';
 import type { JobItem, JobAssigned, JobDiaryItem } from '@/utils/lists';
 
 export type JobType = 'Leak' | 'Roofing PM' | 'HVAC PM' | 'Custom Assignment';
-export type JobStatus = 'New' | 'In Progress' | 'Needs Approval' | 'Completed';
+export type JobStatus = 'New' | 'In Progress' | 'Needs Approval' | 'Completed' | 'Cancelled By Worker';
 export type JobSource = 'ADMIN' | 'TEAM' | 'CUSTODIAN' | 'SYSTEM';
 
 export interface JobPhotoRecord {
@@ -31,6 +31,8 @@ export interface JobRecord extends JobItem {
   buildingId: string | null;
   clientId: string | null;
   isAllTeam: boolean;
+  managerId: string | null;
+  manager: { id: string; name: string } | null;
   source: JobSource;
   completedAt: string | null;
   completedById: string | null;
@@ -178,6 +180,16 @@ export const jobsApi = {
 
   async editNote(reference: string, noteId: string, note: string): Promise<JobRecord> {
     const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/notes/${encodeURIComponent(noteId)}`, { note });
+    return response.data;
+  },
+
+  async claim(reference: string): Promise<JobRecord> {
+    const response = await apiClient.post<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/claim`);
+    return response.data;
+  },
+
+  async assignManager(reference: string, managerId: string | null): Promise<JobRecord> {
+    const response = await apiClient.patch<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/manager`, { managerId });
     return response.data;
   },
 

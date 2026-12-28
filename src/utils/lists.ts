@@ -15,7 +15,7 @@ export interface JobItem {
   type: string;
   location: string;
   assigned: JobAssigned[];
-  status: "New" | "In Progress" | "Needs Approval" | "Completed";
+  status: "New" | "In Progress" | "Needs Approval" | "Completed" | "Cancelled By Worker";
   updated: string;
   date: string;
   reporter: string;

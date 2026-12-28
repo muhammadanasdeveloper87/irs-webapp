@@ -130,13 +130,11 @@ export default function JobsForm({
   const isCustom = jobType === 'Custom Assignment';
   const maxPhotos = isLeak ? 10 : 200;
   const requiresBuilding = !isCustom;
-  const selectedIds = values.assignedUserIds ?? [];
   const compatibleBuildingOptions = useMemo(() => {
     if (isLeak || isRoofingPm) return buildingOptions.filter((item) => item.buildingType === 'ROOFING' || item.buildingType === 'BOTH');
     if (isHvacPm) return buildingOptions.filter((item) => item.buildingType === 'HVAC' || item.buildingType === 'BOTH');
     return buildingOptions;
   }, [buildingOptions, isLeak, isRoofingPm, isHvacPm]);
-  const selectedWorkerNames = useMemo(() => teamMemberOptions.filter((member) => selectedIds.includes(member.value)).map((member) => member.label), [teamMemberOptions, selectedIds]);
   const visibleJobTypes = useMemo(
     () => jobTypes.filter((type) => type !== 'Custom Assignment' || userRole === 'Admin' || userRole === 'Manager'),
     [userRole],
@@ -220,10 +218,6 @@ export default function JobsForm({
       setRequestError('Describe what you see and where (at least 10 characters).');
       return;
     }
-    if (isCustom && form.assignmentMode === 'SELECTED_WORKERS' && form.assignedUserIds.length === 0) {
-      setRequestError('Select at least one active Technician or choose All Team.');
-      return;
-    }
     setRequestError('');
     const payload: JobCreateValues = {
       type: form.type,
@@ -233,8 +227,8 @@ export default function JobsForm({
       clientId: form.clientId || undefined,
       description,
       notes,
-      isAllTeam: !isCustom || form.assignmentMode === 'ALL_TEAM',
-      assignedUserIds: isCustom && form.assignmentMode === 'SELECTED_WORKERS' ? form.assignedUserIds : undefined,
+      isAllTeam: true,
+      assignedUserIds: undefined,
       roofSectionId: form.roofSectionId || undefined,
       hvacUnitId: form.hvacUnitId || undefined,
       reporterFirstName: userRole === 'Admin' ? undefined : form.reporterFirstName.trim() || undefined,
@@ -276,7 +270,7 @@ export default function JobsForm({
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
       <div>
         <h2 className="text-xl font-bold text-slate-900">Add Job</h2>
-        <p className="text-sm text-slate-400">New jobs start in All Team. Managers can assign one or more workers later.</p>
+        <p className="text-sm text-slate-400">New jobs start in the shared queue. One Manager and one Technician can claim their separate slots. {teamMemberOptions.length} active Technicians are available.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3" role="group" aria-label="Job type">
@@ -327,29 +321,7 @@ export default function JobsForm({
           placeholder={selectedBuildingId ? 'Select HVAC unit' : 'Select a building first'}
           options={unitsForBuilding.map(({ label, value }) => ({ label, value }))} disabled={submitting || !selectedBuildingId} />
       )}
-      {isCustom && (
-        <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
-          <p className="text-sm font-semibold text-slate-700">Initial assignment</p>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="inline-flex items-center gap-2"><input type="radio" value="ALL_TEAM" checked={values.assignmentMode === 'ALL_TEAM'} onChange={() => { setValue('assignmentMode', 'ALL_TEAM'); setValue('assignedUserIds', []); }} disabled={submitting} />All Team</label>
-            <label className="inline-flex items-center gap-2"><input type="radio" value="SELECTED_WORKERS" checked={values.assignmentMode === 'SELECTED_WORKERS'} onChange={() => setValue('assignmentMode', 'SELECTED_WORKERS')} disabled={submitting} />Selected workers</label>
-          </div>
-          {values.assignmentMode === 'SELECTED_WORKERS' && (
-            <div className="space-y-2">
-              {teamMemberOptions.length ? teamMemberOptions.map((member) => (
-                <label key={member.value} className="flex items-center gap-2 text-sm text-slate-700">
-                  <input type="checkbox" checked={selectedIds.includes(member.value)} disabled={submitting} onChange={(event) => {
-                    const next = event.target.checked ? [...selectedIds, member.value] : selectedIds.filter((id) => id !== member.value);
-                    setValue('assignedUserIds', next, { shouldDirty: true });
-                  }} />
-                  {member.label}
-                </label>
-              )) : <p className="text-xs text-slate-500">No active technicians are available to assign.</p>}
-              {selectedWorkerNames.length > 0 && <p className="text-xs text-slate-500">Selected: {selectedWorkerNames.join(', ')}</p>}
-            </div>
-          )}
-        </div>
-      )}
+      {isCustom && <div className="rounded-2xl border border-sky-100 bg-sky-50 p-3"><p className="text-sm font-semibold text-sky-900">Initial assignment: All Team</p><p className="mt-1 text-xs text-sky-800">The Manager and Technician slots are claimed separately after the job is created.</p></div>}
 
       {isLeak && (
         <>

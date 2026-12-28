@@ -39,6 +39,7 @@ const coreJobInclude = {
   roofingPmDetails: { include: { roofSection: { select: { id: true, label: true } } } },
   hvacPmVisit: { include: { hvacUnit: { select: { id: true, name: true } } } },
   customDetails: true,
+  manager: { select: { id: true, name: true } },
 } satisfies Prisma.JobInclude;
 
 type CoreJob = Prisma.JobGetPayload<{ include: typeof coreJobInclude }>;
@@ -73,16 +74,19 @@ const STATUS_MAP: Record<string, JobStatus> = {
   'In Progress': JobStatus.IN_PROGRESS,
   'Needs Approval': JobStatus.NEEDS_APPROVAL,
   Completed: JobStatus.COMPLETED,
+  'Cancelled By Worker': JobStatus.CANCELLED_BY_WORKER,
   NEW: JobStatus.NEW,
   IN_PROGRESS: JobStatus.IN_PROGRESS,
   NEEDS_APPROVAL: JobStatus.NEEDS_APPROVAL,
   COMPLETED: JobStatus.COMPLETED,
+  CANCELLED_BY_WORKER: JobStatus.CANCELLED_BY_WORKER,
 };
 const STATUS_LABEL: Record<JobStatus, string> = {
   NEW: 'New',
   IN_PROGRESS: 'In Progress',
   NEEDS_APPROVAL: 'Needs Approval',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Cancelled By Worker',
 };
 const IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const DOCUMENT_MIME = new Set(['application/pdf', ...IMAGE_MIME]);
@@ -147,7 +151,8 @@ export class CoreJobsService {
   }
 
   private accessWhere(actor: AuthenticatedUser): Prisma.JobWhereInput {
-    if (actor.role === Role.ADMIN || actor.role === Role.MANAGER) return {};
+    if (actor.role === Role.ADMIN) return {};
+    if (actor.role === Role.MANAGER) return { OR: [{ managerId: null }, { managerId: actor.id }] };
     if (actor.role !== Role.WORKER) throw new ForbiddenException('This account cannot access team jobs.');
     return {
       OR: [
@@ -169,13 +174,16 @@ export class CoreJobsService {
     if (actor.role === Role.WORKER && !job.isAllTeam && !job.assignments.some((entry) => entry.userId === actor.id)) {
       throw new ForbiddenException('You no longer have access to this job.');
     }
+    if (actor.role === Role.MANAGER && job.managerId && job.managerId !== actor.id) {
+      throw new ForbiddenException('This job has already been claimed by another Manager.');
+    }
     if (actor.role !== Role.ADMIN && actor.role !== Role.MANAGER && actor.role !== Role.WORKER) {
       throw new ForbiddenException('You do not have access to this job.');
     }
     return job;
   }
 
-  private serialize(job: CoreJob) {
+  private serialize(job: CoreJob, actor: AuthenticatedUser) {
     const colors = ['brand', 'violet', 'amber', 'emerald', 'rose'];
     const location = job.building
       ? (job.building.address ? `${job.building.name} · ${job.building.address}` : job.building.name)
@@ -190,7 +198,9 @@ export class CoreJobsService {
       location,
       building: job.building,
       client: job.client?.name ?? '',
-      status: STATUS_LABEL[job.status],
+      status: STATUS_LABEL[job.status === JobStatus.CANCELLED_BY_WORKER && actor.role !== Role.ADMIN && !job.assignments.some((item) => item.user.id === actor.id) ? JobStatus.NEW : job.status],
+      manager: job.manager,
+      managerId: job.managerId,
       source: job.source,
       isAllTeam: job.isAllTeam,
       updated: this.timeLabel(job.updatedAt),
@@ -299,6 +309,7 @@ export class CoreJobsService {
     }
     const ids = [...new Set(value as string[])];
     if (!ids.length) return [];
+    if (ids.length > 1) throw new BadRequestException('A job can be assigned to only one Technician at a time.');
     const active = await this.prisma.user.findMany({
       where: { id: { in: ids }, role: Role.WORKER, disabledAt: null },
       select: { id: true },
@@ -387,11 +398,11 @@ export class CoreJobsService {
         take: limit,
       }),
     ]);
-    return { data: records.map((job) => this.serialize(job)), meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+    return { data: records.map((job) => this.serialize(job, actor)), meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
 
   async findOne(reference: string, actor: AuthenticatedUser) {
-    return this.serialize(await this.getJob(reference, actor, actor.role === Role.ADMIN));
+    return this.serialize(await this.getJob(reference, actor, actor.role === Role.ADMIN), actor);
   }
 
   async create(body: Record<string, unknown>, actor: AuthenticatedUser) {
@@ -422,23 +433,11 @@ export class CoreJobsService {
     }
     const workNote = notes.length > 1 ? notes.slice(1).join('\n') : this.text(body.workNote, 'Work note', 8000);
 
-    const workerIds = await this.validateWorkers(body.assignedUserIds);
-    if (body.isAllTeam !== undefined && typeof body.isAllTeam !== 'boolean') {
-      throw new BadRequestException('isAllTeam must be true or false.');
+    if (body.assignedUserIds !== undefined && Array.isArray(body.assignedUserIds) && body.assignedUserIds.length) {
+      throw new BadRequestException('New jobs always start in All Team. Assignments are claimed or made by Admin after creation.');
     }
-    const isAllTeam = body.isAllTeam === undefined ? workerIds.length === 0 : body.isAllTeam;
-    if (!isAllTeam && workerIds.length === 0) {
-      throw new BadRequestException('Choose All Team or select at least one active Technician.');
-    }
-    if (isAllTeam && workerIds.length > 0) {
-      throw new BadRequestException('Clear selected workers before creating a job for All Team.');
-    }
-    if (workerIds.length > 0 && actor.role === Role.WORKER) {
-      throw new ForbiddenException('Workers cannot assign jobs. New jobs are sent to All Team.');
-    }
-    if (type !== JobType.CUSTOM && (workerIds.length > 0 || body.isAllTeam === false)) {
-      throw new BadRequestException('Leaks and PM visits must start in All Team. Assign workers after the job is created.');
-    }
+    const workerIds: string[] = [];
+    const isAllTeam = true;
 
     const roofSectionId = await this.validateRoofSection(this.text(body.roofSectionId, 'Roof section', 64) || undefined, refs.buildingId);
     const hvacUnit = await this.validateHvacUnit(this.text(body.hvacUnitId, 'HVAC unit', 64) || undefined, refs.buildingId);
@@ -585,7 +584,7 @@ export class CoreJobsService {
           include: coreJobInclude,
         });
       });
-      return this.serialize(created);
+      return this.serialize(created, actor);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         const target = error.meta?.target;
@@ -611,6 +610,9 @@ export class CoreJobsService {
       throw new BadRequestException('A leak description must be at least 10 characters.');
     }
     const statusChanged = nextStatus !== job.status;
+    if (nextStatus === JobStatus.CANCELLED_BY_WORKER && (actor.role !== Role.WORKER || job.assignments.length !== 1 || job.assignments[0].userId !== actor.id)) {
+      throw new ForbiddenException('Only the Technician assigned to this job can mark it Cancelled By Worker.');
+    }
     const detailFields = ['roofConditions', 'flashingConditions', 'wallConditions', 'copingConditions', 'drainConditions', 'weather', 'comments', 'repairsMade', 'repairsCount', 'checklist', 'severity', 'reporterFirstName', 'reporterLastName', 'reporterPhone', 'reporterEmail', 'roofSectionId', 'inspectionDate', 'visitDate'];
     const hasDetailEdit = detailFields.some((key) => key in body);
     const allowedDetailFields: string[] = job.type === JobType.LEAK
@@ -804,14 +806,14 @@ export class CoreJobsService {
   }
 
   async assign(reference: string, body: Record<string, unknown>, actor: AuthenticatedUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.MANAGER) {
-      throw new ForbiddenException('Only Admin or Manager can assign workers.');
+    if (actor.role !== Role.ADMIN) {
+      throw new ForbiddenException('Only Admin can directly assign or transfer a Technician. Managers and Technicians claim jobs from the shared queue.');
     }
     const job = await this.getJob(reference, actor, false);
     const allTeam = body.allTeam === true || body.assignment === 'ALL_TEAM';
     const rawIds = body.teamMemberIds ?? body.assignedUserIds ?? (body.teamMemberId ? [body.teamMemberId] : []);
     const ids = allTeam ? [] : await this.validateWorkers(rawIds);
-    if (!allTeam && ids.length === 0) throw new BadRequestException('Choose All Team or at least one active Technician.');
+    if (!allTeam && ids.length !== 1) throw new BadRequestException('Choose All Team or exactly one active Technician.');
 
     const oldIds = job.assignments.map((entry) => entry.user.id);
     const oldNames = job.assignments.map((entry) => entry.user.name);
@@ -1032,5 +1034,44 @@ export class CoreJobsService {
     });
     if (!file) throw new NotFoundException('Job attachment not found.');
     return file;
+  }
+
+  async claim(reference: string, actor: AuthenticatedUser) {
+    if (actor.role !== Role.MANAGER && actor.role !== Role.WORKER) throw new ForbiddenException('Only a Manager or Technician can claim a team job.');
+    const job = await this.getJob(reference, actor, false);
+    if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED_BY_WORKER) throw new BadRequestException('Only active jobs can be claimed.');
+    await this.prisma.$transaction(async (tx) => {
+      if (actor.role === Role.MANAGER) {
+        if (job.managerId === actor.id) return;
+        const claimed = await tx.job.updateMany({ where: { id: job.id, managerId: null, archivedAt: null }, data: { managerId: actor.id } });
+        if (claimed.count !== 1) throw new ConflictException('Another Manager has already claimed this job.');
+        await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} claimed the Manager slot for this job.`, color: 'brand', eventType: 'MANAGER_CLAIMED', metadata: { managerId: actor.id } } });
+      } else {
+        if (job.assignments.some((item) => item.userId === actor.id)) return;
+        if (!job.isAllTeam || job.assignments.length > 0) throw new ConflictException('Another Technician has already claimed or been assigned this job.');
+        const claimed = await tx.job.updateMany({ where: { id: job.id, isAllTeam: true, archivedAt: null, assignments: { none: {} } }, data: { isAllTeam: false } });
+        if (claimed.count !== 1) throw new ConflictException('Another Technician has just claimed this job. Refresh the job list.');
+        await tx.jobAssignment.create({ data: { jobId: job.id, userId: actor.id } });
+        await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} claimed this job as its Technician.`, color: 'brand', eventType: 'TECHNICIAN_CLAIMED', metadata: { technicianId: actor.id } } });
+      }
+    });
+    return this.findOne(job.reference, actor);
+  }
+
+  async assignManager(reference: string, managerId: string | null, actor: AuthenticatedUser) {
+    if (actor.role !== Role.ADMIN) throw new ForbiddenException('Only Admin can assign a Manager to a job.');
+    const job = await this.getJob(reference, actor, false);
+    if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED_BY_WORKER) throw new BadRequestException('Only active jobs can be assigned.');
+    let nextManager: { id: string; name: string } | null = null;
+    if (managerId) {
+      nextManager = await this.prisma.user.findFirst({ where: { id: managerId, role: Role.MANAGER, disabledAt: null }, select: { id: true, name: true } });
+      if (!nextManager) throw new BadRequestException('Select an active Manager.');
+    }
+    const previousManager = job.manager;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.job.update({ where: { id: job.id }, data: { managerId: nextManager?.id ?? null } });
+      await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: nextManager ? `${actor.name} assigned Manager ${nextManager.name}.` : `${actor.name} removed Manager ${previousManager?.name ?? 'assignment'}.`, color: 'brand', eventType: 'MANAGER_ASSIGNMENT_CHANGED', metadata: { oldManagerId: previousManager?.id ?? null, oldManagerName: previousManager?.name ?? null, newManagerId: nextManager?.id ?? null, newManagerName: nextManager?.name ?? null } } });
+    });
+    return this.findOne(job.reference, actor);
   }
 }

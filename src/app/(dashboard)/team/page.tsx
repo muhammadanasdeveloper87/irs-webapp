@@ -16,6 +16,7 @@ import Badge from '@/components/Badge';
 import { useJobs } from '@/context/JobsContext';
 import cn from '@/components/cn';
 import { teamApi } from '@/services/team.service';
+import { jobsApi, type JobRecord } from '@/services/jobs.service';
 import type { AddMemberInputs, TeamFilterInputs, TeamMemberItem, TeamRole } from '@/types/Team';
 import { getApiErrorMessage } from '@/services/auth.service';
 
@@ -23,7 +24,6 @@ const ROWS_PER_PAGE = 5;
 const roleOptions = [
   { label: 'Technician', value: 'Technician' },
   { label: 'Manager', value: 'Manager' },
-  { label: 'Admin', value: 'Admin' },
 ];
 const statusOptions = [
   { label: 'On duty', value: 'On duty' },
@@ -61,6 +61,9 @@ export default function TeamPage() {
   const [detailPhone, setDetailPhone] = useState('');
   const [detailEmail, setDetailEmail] = useState('');
   const [detailRole, setDetailRole] = useState<TeamRole>('Technician');
+  const [assignJobOpen, setAssignJobOpen] = useState(false);
+  const [availableJobs, setAvailableJobs] = useState<JobRecord[]>([]);
+  const [selectedJobReference, setSelectedJobReference] = useState('');
 
   const filters = useForm<TeamFilterInputs>({ defaultValues: { role: '', status: '' } });
   const filterValues = useWatch({ control: filters.control });
@@ -142,7 +145,7 @@ export default function TeamPage() {
   };
 
   const handleSaveDetail = async () => {
-    if (!selectedMember) return;
+    if (!selectedMember || selectedMember.role === 'Admin') return;
     setSaving(true);
     try {
       const updateValues: { firstName: string; lastName: string; phone: string; role: TeamRole; email?: string } = {
@@ -165,6 +168,46 @@ export default function TeamPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const openAssignJob = async () => {
+    if (!selectedMember || selectedMember.role === 'Admin' || selectedMember.activeStatus !== 'Active') return;
+    setSaving(true);
+    try {
+      const records = await jobsApi.listAll(false);
+      const eligible = records.filter((job) => job.status !== 'Completed' && job.status !== 'Cancelled By Worker');
+      setAvailableJobs(eligible);
+      setSelectedJobReference(eligible[0]?.reference ?? '');
+      setAssignJobOpen(true);
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Unable to load jobs', message: getApiErrorMessage(error) });
+    } finally { setSaving(false); }
+  };
+
+  const handleAssignJob = async () => {
+    if (!selectedMember || !selectedJobReference || saving) return;
+    const selectedJob = availableJobs.find((job) => job.reference === selectedJobReference);
+    if (!selectedJob) return;
+    if (selectedMember.role === 'Technician') {
+      const previous = selectedJob.assigned[0];
+      if (previous && previous.id !== selectedMember.id) {
+        const confirmed = window.confirm(`Transfer ${selectedJob.reference} from ${previous.name} to ${selectedMember.name}? ${previous.name} will be removed and ${selectedMember.name} will become the assigned Technician.`);
+        if (!confirmed) return;
+      }
+    } else if (selectedJob.manager && selectedJob.manager.id !== selectedMember.id) {
+      const confirmed = window.confirm(`Transfer the Manager slot for ${selectedJob.reference} from ${selectedJob.manager.name} to ${selectedMember.name}?`);
+      if (!confirmed) return;
+    }
+    setSaving(true);
+    try {
+      if (selectedMember.role === 'Technician') await jobsApi.assign(selectedJob.reference, [selectedMember.id], false);
+      else await jobsApi.assignManager(selectedJob.reference, selectedMember.id);
+      setAssignJobOpen(false);
+      showNotification({ status: 'success', title: 'Job assigned', message: `${selectedJob.reference} is now assigned to ${selectedMember.name}.` });
+      await loadMembers();
+    } catch (error) {
+      showNotification({ status: 'error', title: 'Job assignment failed', message: getApiErrorMessage(error) });
+    } finally { setSaving(false); }
   };
 
   const handleToggleActive = async (member: TeamMemberItem) => {
@@ -200,10 +243,10 @@ export default function TeamPage() {
               <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{selectedMember.name}</h1>
               <p className="mt-1 text-sm font-medium text-slate-500">{selectedMember.subtitle}</p>
             </div>
-            <div className="flex items-center gap-3">
+            {selectedMember.role !== 'Admin' && <div className="flex items-center gap-3">
               <ActionButton label={selectedMember.activeStatus === 'Active' ? 'Deactivate' : 'Activate'} variant="danger" className="rounded-full shadow-sm" onClick={() => void handleToggleActive(selectedMember)} isLoading={saving} />
               <ActionButton label="Save" variant="primary" className="rounded-full px-6 shadow-sm" onClick={() => void handleSaveDetail()} isLoading={saving} />
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -231,9 +274,7 @@ export default function TeamPage() {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-slate-500">Role</label>
-                    <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as TeamRole)} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">
-                      {roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-                    </select>
+                    {selectedMember.role === 'Admin' ? <p className="rounded-2xl bg-slate-100 p-3.5 text-sm font-semibold text-slate-600">Admin (managed outside Team Management)</p> : <select value={detailRole} onChange={(event) => setDetailRole(event.target.value as TeamRole)} className="w-full cursor-pointer rounded-2xl border border-transparent bg-[#f4f7fb] p-3.5 text-sm font-medium text-slate-800 transition-all focus:border-[#38bdf8] focus:bg-white focus:outline-none">{roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select>}
                   </div>
                 </div>
               </div>
@@ -242,9 +283,7 @@ export default function TeamPage() {
             <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-base font-bold text-slate-900">Assigned jobs</h2>
-                <button type="button" onClick={() => showNotification({ status: 'info', title: 'Assign Job', message: `Job assignment will be connected when the Jobs module is database-backed.` })} className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-[#0ea5e9] transition-colors hover:bg-sky-100">
-                  <HiPlus className="size-3.5 stroke-[2.5]" /><span>Assign job</span>
-                </button>
+                {selectedMember.role !== 'Admin' && selectedMember.activeStatus === 'Active' && <button type="button" onClick={() => void openAssignJob()} disabled={saving} className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-[#0ea5e9] transition-colors hover:bg-sky-100 disabled:opacity-50"><HiPlus className="size-3.5 stroke-[2.5]" /><span>Assign job</span></button>}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
@@ -267,6 +306,19 @@ export default function TeamPage() {
           </div>
 
           <div className="space-y-6 lg:col-span-5">
+            <ModalButton open={assignJobOpen} setOpen={setAssignJobOpen} title={`Assign job to ${selectedMember.name}`}>
+              <div className="space-y-4">
+                <p className="text-xs text-slate-500">Choose an active job that is available for this role. Technician transfers replace the previous Technician.</p>
+                <label className="block text-xs font-semibold text-slate-600">Active job
+                  <select value={selectedJobReference} onChange={(event) => setSelectedJobReference(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm" disabled={saving}>
+                    {availableJobs.map((job) => <option key={job.reference} value={job.reference}>{job.reference} · {job.type} · {job.assigned[0]?.name || (job.manager?.name ? `Manager: ${job.manager.name}` : 'Unclaimed')}</option>)}
+                  </select>
+                </label>
+                {availableJobs.length === 0 && <p className="text-xs text-slate-500">No eligible active jobs are available for this member.</p>}
+                <ButtonContainer><ActionButton label="Cancel" variant="secondary" onClick={() => setAssignJobOpen(false)} disabled={saving} /><ActionButton label="Assign job" onClick={() => void handleAssignJob()} isLoading={saving} disabled={!selectedJobReference || availableJobs.length === 0} /></ButtonContainer>
+              </div>
+            </ModalButton>
+
             <Card padding="p-6 sm:p-7" className="rounded-3xl border border-slate-200/80 bg-white shadow-sm">
               <h2 className="mb-4 text-base font-bold text-slate-900">Workload</h2>
               <div className="rounded-2xl border border-sky-100 bg-[#dff1fd] p-6">

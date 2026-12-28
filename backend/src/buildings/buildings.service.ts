@@ -45,6 +45,10 @@ const buildingRelations = {
     where: { archivedAt: null },
     select: { id: true },
   },
+  images: {
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, filename: true, mimeType: true, size: true, createdAt: true },
+  },
 } satisfies Prisma.BuildingInclude;
 
 @Injectable()
@@ -280,5 +284,53 @@ export class BuildingsService {
 
     await this.prisma.building.update({ where: { id }, data: { archivedAt: null } });
     return { success: true, archivedAt: null };
+  }
+
+  private validateBuildingImage(file: { mimetype: string; size: number; buffer: Buffer }) {
+    if (!file?.buffer?.length) throw new BadRequestException('The selected image is empty.');
+    if (file.size > 500 * 1024 || file.buffer.length > 500 * 1024) throw new BadRequestException('Each building image must be 500 KB or smaller.');
+    const b = file.buffer;
+    const isJpeg = file.mimetype === 'image/jpeg' && b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    const isPng = file.mimetype === 'image/png' && b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+    const isWebp = file.mimetype === 'image/webp' && b.length >= 12 && b.subarray(0,4).toString('ascii') === 'RIFF' && b.subarray(8,12).toString('ascii') === 'WEBP';
+    if (!isJpeg && !isPng && !isWebp) throw new BadRequestException('Use a valid JPG, PNG or WEBP image.');
+  }
+
+  async uploadImages(buildingId: string, files: Array<{ originalname: string; mimetype: string; size: number; buffer: Buffer }>) {
+    if (!files?.length) throw new BadRequestException('Choose at least one building image.');
+    if (files.length > 10) throw new BadRequestException('Upload no more than 10 building images at a time.');
+    files.forEach((file) => this.validateBuildingImage(file));
+    const building = await this.prisma.building.findFirst({ where: { id: buildingId, archivedAt: null }, select: { id: true } });
+    if (!building) throw new NotFoundException('Building not found or archived.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${buildingId}))`;
+      const count = await tx.buildingImage.count({ where: { buildingId } });
+      if (count + files.length > 10) throw new BadRequestException(`A building can have at most 10 images. There are already ${count}.`);
+      await tx.buildingImage.createMany({ data: files.map((file) => ({
+        buildingId, filename: file.originalname.replace(/[\\/\r\n\"\x00]/g, '_').slice(0, 180) || 'building-image',
+        mimeType: file.mimetype, size: file.size, data: Uint8Array.from(file.buffer),
+      })) });
+    });
+    return this.prisma.buildingImage.findMany({ where: { buildingId }, orderBy: { createdAt: 'asc' }, select: { id: true, filename: true, mimeType: true, size: true, createdAt: true } });
+  }
+
+  async getImageContent(buildingId: string, imageId: string, user: AuthenticatedUser) {
+    const buildingWhere: Prisma.BuildingWhereInput = { id: buildingId, archivedAt: null };
+    if (user.role === Role.CLIENT || user.role === Role.CUSTODIAN) {
+      if (!user.clientId) throw new NotFoundException('Building not found.');
+      buildingWhere.clientId = user.clientId;
+    }
+    const building = await this.prisma.building.findFirst({ where: buildingWhere, select: { id: true } });
+    if (!building) throw new NotFoundException('Building not found.');
+    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { filename: true, mimeType: true, size: true, data: true } });
+    if (!image) throw new NotFoundException('Building image not found.');
+    return image;
+  }
+
+  async deleteImage(buildingId: string, imageId: string) {
+    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { id: true } });
+    if (!image) throw new NotFoundException('Building image not found.');
+    await this.prisma.buildingImage.delete({ where: { id: image.id } });
+    return { success: true };
   }
 }

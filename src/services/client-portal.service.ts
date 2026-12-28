@@ -26,9 +26,8 @@ export interface ClientPortalOverview {
 }
 
 export type ClientLeakStatus =
-  | 'New'
+  | 'Reported'
   | 'In Progress'
-  | 'Needs Approval'
   | 'Completed';
 
 export interface ClientLeakPhoto {

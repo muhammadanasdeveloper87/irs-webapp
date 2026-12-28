@@ -40,6 +40,7 @@ const STATUS_LABEL: Record<JobStatus, string> = {
   IN_PROGRESS: 'In progress',
   NEEDS_APPROVAL: 'Awaiting approval',
   COMPLETED: 'Completed',
+  CANCELLED_BY_WORKER: 'Reported',
 };
 
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;

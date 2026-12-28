@@ -106,8 +106,25 @@ export class CoreJobsController {
     return this.jobs.editNote(reference, noteId, body, actor);
   }
 
+
+  @Post(':reference/claim')
+  @Roles(Role.MANAGER, Role.WORKER)
+  @ApiOperation({ summary: 'Claim the Manager or Technician queue slot for a job' })
+  claim(@Param('reference') reference: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.jobs.claim(reference, actor);
+  }
+
+  @Patch(':reference/manager')
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Admin assigns or removes the Manager on a job' })
+  assignManager(@Param('reference') reference: string, @Body() body: Record<string, unknown>, @CurrentUser() actor: AuthenticatedUser) {
+    const managerId = body.managerId === null || body.managerId === '' ? null : body.managerId;
+    if (managerId !== null && typeof managerId !== 'string') throw new BadRequestException('managerId must be a Manager ID or null.');
+    return this.jobs.assignManager(reference, managerId, actor);
+  }
+
   @Patch(':reference/assignments')
-  @Roles(Role.ADMIN, Role.MANAGER)
+  @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Assign multiple active workers or explicitly move a job to All Team' })
   assign(
     @Param('reference') reference: string,

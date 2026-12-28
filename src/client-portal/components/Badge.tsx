@@ -10,9 +10,8 @@ export interface BadgeProps {
 }
 
 const statusColors: Record<string, string> = {
-  New: "bg-sky-50 text-sky-600 border border-sky-100",
+  Reported: "bg-sky-50 text-sky-600 border border-sky-100",
   "In Progress": "bg-amber-50 text-amber-700 border border-amber-100",
-  "Needs Approval": "bg-rose-50 text-rose-600 border border-rose-100",
   Completed: "bg-emerald-50 text-emerald-700 border border-emerald-100",
 };
 
