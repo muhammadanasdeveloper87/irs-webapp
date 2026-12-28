@@ -60,38 +60,38 @@ export interface BuildingListResponse {
 
 export const buildingsApi = {
   async list(query: BuildingListQuery = {}): Promise<BuildingListResponse> {
-    const response = await apiClient.get<BuildingListResponse>('/buildings', {
-      params: query,
-    });
+    const response = await apiClient.get<BuildingListResponse>('/buildings', { params: query });
     return response.data;
   },
 
   async get(id: string): Promise<BuildingRecord> {
-    const response = await apiClient.get<BuildingRecord>(
-      `/buildings/${encodeURIComponent(id)}`,
-    );
+    const response = await apiClient.get<BuildingRecord>(`/buildings/${encodeURIComponent(id)}`);
     return response.data;
   },
 
   async create(values: BuildingFormValues): Promise<BuildingRecord> {
-    const response = await apiClient.post<BuildingRecord>('/buildings', {
-      ...values,
-      clientId: values.clientId || null,
-    });
+    const response = await apiClient.post<BuildingRecord>('/buildings', { ...values, clientId: values.clientId || null });
     return response.data;
   },
 
-  async update(
-    id: string,
-    values: BuildingFormValues,
-  ): Promise<BuildingRecord> {
-    const response = await apiClient.patch<BuildingRecord>(
-      `/buildings/${encodeURIComponent(id)}`,
-      {
-        ...values,
-        clientId: values.clientId || null,
+  async update(id: string, values: BuildingFormValues): Promise<BuildingRecord> {
+    const response = await apiClient.patch<BuildingRecord>(`/buildings/${encodeURIComponent(id)}`, { ...values, clientId: values.clientId || null });
+    return response.data;
+  },
+
+  async getRoofDiagram(id: string): Promise<Blob> {
+    const response = await apiClient.get<Blob>(`/buildings/${encodeURIComponent(id)}/roof-diagram`, { responseType: 'blob' });
+    return response.data;
+  },
+
+  async uploadRoofDiagram(id: string, file: File, onProgress?: (percent: number) => void): Promise<{ filename: string; mimeType: string; size: number; updatedAt: string }> {
+    const form = new FormData();
+    form.append('diagram', file);
+    const response = await apiClient.post(`/buildings/${encodeURIComponent(id)}/roof-diagram`, form, {
+      onUploadProgress: (event) => {
+        if (event.total) onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
       },
-    );
+    });
     return response.data;
   },
 

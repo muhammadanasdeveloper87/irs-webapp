@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { redirect } from 'next/navigation';
 
 export default function CustodianPortalPage() {
-  redirect("/custodian/history");
+  redirect('/custodian/report-leak');
 }
