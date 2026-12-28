@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 interface ClientRoofingPmListQuery {
   search?: string;
@@ -94,6 +95,8 @@ export class ClientRoofingPmService {
   constructor(
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
+    @Inject(S3StorageService)
+    private readonly storage: S3StorageService,
   ) {}
 
   private async requireActiveClient(actor: AuthenticatedUser): Promise<string> {
@@ -377,11 +380,14 @@ export class ClientRoofingPmService {
         filename: true,
         mimeType: true,
         size: true,
+        storageKey: true,
         data: true,
       },
     });
 
     if (!photo) throw new NotFoundException('Roofing PM photo not found.');
-    return photo;
+    const data = photo.storageKey ? await this.storage.getObject(photo.storageKey) : photo.data ? Buffer.from(photo.data) : null;
+    if (!data) throw new NotFoundException('Roofing PM photo content is unavailable.');
+    return { filename: photo.filename, mimeType: photo.mimeType, size: photo.size, data };
   }
 }

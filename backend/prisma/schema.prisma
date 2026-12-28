@@ -200,7 +200,8 @@ model BuildingImage {
   filename   String
   mimeType   String
   size       Int
-  data       Bytes    @db.ByteA
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
   createdAt  DateTime @default(now())
 
   @@index([buildingId, createdAt])
@@ -213,7 +214,8 @@ model BuildingRoofDiagram {
   filename   String
   mimeType   String
   size       Int
-  data       Bytes    @db.ByteA
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
@@ -225,7 +227,8 @@ model BuildingRoofDiagramVersion {
   filename   String
   mimeType   String
   size       Int
-  data       Bytes    @db.ByteA
+  storageKey String?  @unique
+  data       Bytes?   @db.ByteA
   replacedAt DateTime @default(now())
 
   @@index([buildingId, replacedAt])
@@ -393,7 +396,8 @@ model JobPhoto {
   category           JobPhotoCategory @default(REPORT)
   custodianUploadKey String?          @unique
   size               Int
-  data               Bytes            @db.ByteA
+  storageKey       String?          @unique
+  data             Bytes?           @db.ByteA
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -408,7 +412,8 @@ model JobAttachment {
   mimeType       String
   category       JobPhotoCategory @default(WORK)
   size           Int
-  data           Bytes            @db.ByteA
+  storageKey       String?          @unique
+  data             Bytes?           @db.ByteA
   uploadedById   String?
   uploadedByName String
   createdAt      DateTime         @default(now())

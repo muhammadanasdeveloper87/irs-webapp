@@ -14,10 +14,12 @@ import { ApprovalsModule } from './approvals/approvals.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ClientPortalModule } from './client-portal/client-portal.module';
 import { CustodianPortalModule } from './custodian-portal/custodian-portal.module';
+import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
     PrismaModule,
+    StorageModule,
     AuthModule,
     ClientsModule,
     BuildingsModule,

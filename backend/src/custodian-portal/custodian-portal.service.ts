@@ -15,8 +15,10 @@ import {
   Role,
 } from '@prisma/client';
 import { basename } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 type UploadedPhoto = {
   originalname: string;
@@ -77,7 +79,10 @@ function detectPhotoMime(file: UploadedPhoto): string {
 
 @Injectable()
 export class CustodianPortalService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(S3StorageService) private readonly storage: S3StorageService,
+  ) {}
 
   private async requireCustodian(actor: AuthenticatedUser): Promise<string> {
     if (actor.role !== Role.CUSTODIAN || !actor.clientId) {
@@ -462,6 +467,9 @@ export class CustodianPortalService {
       };
     }
 
+    const filename = safeFilename(file.originalname);
+    const storageKey = `jobs/${job.id}/custodian-reports/${randomUUID()}-${filename}`;
+    await this.storage.putObject(storageKey, file.buffer, mimeType);
     let photo: { id: string; filename: string; mimeType: string; size: number; createdAt: Date };
     try {
       photo = await this.prisma.$transaction(async (tx) => {
@@ -475,11 +483,12 @@ export class CustodianPortalService {
           data: {
             jobId: job.id,
             custodianUploadKey: uploadId,
-            filename: safeFilename(file.originalname),
+            filename,
             mimeType,
             category: JobPhotoCategory.REPORT,
             size: file.size,
-            data: Uint8Array.from(file.buffer),
+            storageKey,
+            data: null,
           },
           select: photoSelect,
         });
@@ -503,9 +512,15 @@ export class CustodianPortalService {
           where: { jobId: job.id, custodianUploadKey: uploadId },
           select: photoSelect,
         });
-        if (duplicate) photo = duplicate;
-        else throw error;
+        if (duplicate) {
+          photo = duplicate;
+          await this.storage.deleteObjectBestEffort(storageKey);
+        } else {
+          await this.storage.deleteObjectBestEffort(storageKey);
+          throw error;
+        }
       } else {
+        await this.storage.deleteObjectBestEffort(storageKey);
         throw error;
       }
     }
@@ -635,10 +650,12 @@ export class CustodianPortalService {
     if (!building) throw new NotFoundException('Building not found.');
     const diagram = await this.prisma.buildingRoofDiagram.findUnique({
       where: { buildingId },
-      select: { filename: true, mimeType: true, size: true, data: true },
+      select: { filename: true, mimeType: true, size: true, storageKey: true, data: true },
     });
     if (!diagram) throw new NotFoundException('A roof diagram has not been uploaded for this building yet.');
-    return diagram;
+    const data = diagram.storageKey ? await this.storage.getObject(diagram.storageKey) : diagram.data ? Buffer.from(diagram.data) : null;
+    if (!data) throw new NotFoundException('Roof diagram content is unavailable.');
+    return { filename: diagram.filename, mimeType: diagram.mimeType, size: diagram.size, data };
   }
 
   private text(value: unknown, field: string, max: number, required = false): string {

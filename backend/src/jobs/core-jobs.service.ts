@@ -15,8 +15,10 @@ import {
   Role,
 } from '@prisma/client';
 import { basename } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 const coreJobInclude = {
   building: { select: { id: true, name: true, address: true, type: true, clientId: true } },
@@ -96,7 +98,10 @@ const MAX_PHOTO_UPLOAD_BATCH = 5;
 
 @Injectable()
 export class CoreJobsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(S3StorageService) private readonly storage: S3StorageService,
+  ) {}
 
   private text(value: unknown, field: string, max: number, required = false): string {
     if (value === undefined || value === null) {
@@ -911,35 +916,38 @@ export class CoreJobsService {
     if (files.length > maxPhotosForCategory) throw new BadRequestException(`You can upload at most ${maxPhotosForCategory} ${category === JobPhotoCategory.REPORT ? 'report' : 'work'} photos to this job.`);
     if (job.type === JobType.LEAK && category === JobPhotoCategory.REPORT && actor.role !== Role.ADMIN) {
       const withinCreationWindow = job.createdById === actor.id && Date.now() - job.createdAt.getTime() < 5 * 60 * 1000;
-      if (!withinCreationWindow) {
-        throw new ForbiddenException('Original report photos are locked. Add new files to Work Photos instead.');
-      }
+      if (!withinCreationWindow) throw new ForbiddenException('Original report photos are locked. Add new files to Work Photos instead.');
     }
     const categoryCount = await this.prisma.jobPhoto.count({ where: { jobId: job.id, category } });
     if (categoryCount + files.length > maxPhotosForCategory) throw new BadRequestException(`A ${TYPE_LABEL[job.type]} can have at most ${maxPhotosForCategory} ${category === JobPhotoCategory.REPORT ? 'report' : 'work'} photos.`);
     files.forEach((file) => this.validateImage(file));
-    await this.prisma.$transaction(async (tx) => {
-      await tx.jobPhoto.createMany({
-        data: files.map((file) => ({
-          jobId: job.id,
-          filename: this.safeFilename(file.originalname),
-          mimeType: file.mimetype,
-          category,
-          size: file.size,
-          data: Uint8Array.from(file.buffer),
-        })),
+
+    const uploadedKeys: string[] = [];
+    try {
+      const records: Prisma.JobPhotoCreateManyInput[] = [];
+      for (const file of files) {
+        const filename = this.safeFilename(file.originalname);
+        const storageKey = `jobs/${job.id}/photos/${randomUUID()}-${filename}`;
+        await this.storage.putObject(storageKey, file.buffer, file.mimetype);
+        uploadedKeys.push(storageKey);
+        records.push({ jobId: job.id, filename, mimeType: file.mimetype, category, size: file.size, storageKey, data: null });
+      }
+      await this.prisma.$transaction(async (tx) => {
+        await tx.jobPhoto.createMany({ data: records });
+        await tx.jobDiary.create({
+          data: {
+            jobId: job.id,
+            author: actor.name,
+            text: `${actor.name} uploaded ${files.length} ${category === JobPhotoCategory.REPORT ? 'original report' : 'work'} photo(s).`,
+            color: 'brand', eventType: 'PHOTO_UPLOADED',
+            metadata: { category, filenames: files.map((file) => this.safeFilename(file.originalname)) },
+          },
+        });
       });
-      await tx.jobDiary.create({
-        data: {
-          jobId: job.id,
-          author: actor.name,
-          text: `${actor.name} uploaded ${files.length} ${category === JobPhotoCategory.REPORT ? 'original report' : 'work'} photo(s).`,
-          color: 'brand',
-          eventType: 'PHOTO_UPLOADED',
-          metadata: { category, filenames: files.map((file) => this.safeFilename(file.originalname)) },
-        },
-      });
-    });
+    } catch (error) {
+      await Promise.all(uploadedKeys.map((key) => this.storage.deleteObjectBestEffort(key)));
+      throw error;
+    }
     return this.findOne(job.reference, actor);
   }
 
@@ -949,18 +957,21 @@ export class CoreJobsService {
     this.validateImage(file);
     const existing = await this.prisma.jobPhoto.findFirst({ where: { id: photoId, jobId: job.id } });
     if (!existing) throw new NotFoundException('Job photo not found.');
-    if (job.type === JobType.LEAK && existing.category === JobPhotoCategory.REPORT && actor.role !== Role.ADMIN) {
-      throw new ForbiddenException('Original report photos are locked.');
+    if (job.type === JobType.LEAK && existing.category === JobPhotoCategory.REPORT && actor.role !== Role.ADMIN) throw new ForbiddenException('Original report photos are locked.');
+
+    const filename = this.safeFilename(file.originalname);
+    const storageKey = `jobs/${job.id}/photos/${randomUUID()}-${filename}`;
+    await this.storage.putObject(storageKey, file.buffer, file.mimetype);
+    try {
+      await this.prisma.$transaction([
+        this.prisma.jobPhoto.update({ where: { id: photoId }, data: { filename, mimeType: file.mimetype, size: file.size, storageKey, data: null } }),
+        this.prisma.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} replaced a job photo.`, color: 'brand', eventType: 'PHOTO_REPLACED', metadata: { photoId, category: existing.category } } }),
+      ]);
+    } catch (error) {
+      await this.storage.deleteObjectBestEffort(storageKey);
+      throw error;
     }
-    await this.prisma.$transaction([
-      this.prisma.jobPhoto.update({
-        where: { id: photoId },
-        data: { filename: this.safeFilename(file.originalname), mimeType: file.mimetype, size: file.size, data: Uint8Array.from(file.buffer) },
-      }),
-      this.prisma.jobDiary.create({
-        data: { jobId: job.id, author: actor.name, text: `${actor.name} replaced a job photo.`, color: 'brand', eventType: 'PHOTO_REPLACED', metadata: { photoId, category: existing.category } },
-      }),
-    ]);
+    await this.storage.deleteObjectBestEffort(existing.storageKey);
     return this.findOne(job.reference, actor);
   }
 
@@ -971,27 +982,26 @@ export class CoreJobsService {
     if (job.type === JobType.LEAK && existing.category === JobPhotoCategory.REPORT && actor.role !== Role.ADMIN) throw new ForbiddenException('Original report photos are locked.');
     await this.prisma.$transaction([
       this.prisma.jobPhoto.delete({ where: { id: photoId } }),
-      this.prisma.jobDiary.create({
-        data: { jobId: job.id, author: actor.name, text: `${actor.name} removed a job photo.`, color: 'slate', eventType: 'PHOTO_REMOVED', metadata: { photoId, category: existing.category } },
-      }),
+      this.prisma.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} removed a job photo.`, color: 'slate', eventType: 'PHOTO_REMOVED', metadata: { photoId, category: existing.category } } }),
     ]);
+    await this.storage.deleteObjectBestEffort(existing.storageKey);
     return { success: true };
   }
 
   async getPhotoContent(reference: string, photoId: string, actor: AuthenticatedUser) {
     const job = await this.getJob(reference, actor, actor.role === Role.ADMIN);
-    const photo = await this.prisma.jobPhoto.findFirst({ where: { id: photoId, jobId: job.id }, select: { filename: true, mimeType: true, size: true, data: true } });
+    const photo = await this.prisma.jobPhoto.findFirst({ where: { id: photoId, jobId: job.id }, select: { filename: true, mimeType: true, size: true, storageKey: true, data: true } });
     if (!photo) throw new NotFoundException('Job photo not found.');
-    return photo;
+    const data = photo.storageKey ? await this.storage.getObject(photo.storageKey) : photo.data ? Buffer.from(photo.data) : null;
+    if (!data) throw new NotFoundException('Job photo content is unavailable.');
+    return { filename: photo.filename, mimeType: photo.mimeType, size: photo.size, data };
   }
 
   private validateAttachment(file: Upload) {
     if (!file?.buffer?.length) throw new BadRequestException('The selected file is empty.');
     if (!DOCUMENT_MIME.has(file.mimetype)) throw new BadRequestException('Only PDF, JPG, PNG, WEBP and GIF files are allowed.');
     if (file.size > MAX_DOCUMENT_BYTES || file.buffer.length > MAX_DOCUMENT_BYTES) throw new BadRequestException('Each document must be 25 MB or smaller.');
-    if (file.mimetype === 'application/pdf' && file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
-      throw new BadRequestException('The uploaded file content does not match PDF format.');
-    }
+    if (file.mimetype === 'application/pdf' && file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') throw new BadRequestException('The uploaded file content does not match PDF format.');
     if (file.mimetype.startsWith('image/')) this.validateImage(file, MAX_DOCUMENT_BYTES);
   }
 
@@ -999,42 +1009,36 @@ export class CoreJobsService {
     const job = await this.getJob(reference, actor, false);
     if (!files?.length) throw new BadRequestException('Choose at least one file to upload.');
     files.forEach((file) => this.validateAttachment(file));
-    await this.prisma.$transaction(async (tx) => {
-      await tx.jobAttachment.createMany({
-        data: files.map((file) => ({
-          jobId: job.id,
-          filename: this.safeFilename(file.originalname),
-          mimeType: file.mimetype,
-          category: JobPhotoCategory.WORK,
-          size: file.size,
-          data: Uint8Array.from(file.buffer),
-          uploadedById: actor.id,
-          uploadedByName: actor.name,
-        })),
+    const uploadedKeys: string[] = [];
+    try {
+      const records: Prisma.JobAttachmentCreateManyInput[] = [];
+      for (const file of files) {
+        const filename = this.safeFilename(file.originalname);
+        const storageKey = `jobs/${job.id}/attachments/${randomUUID()}-${filename}`;
+        await this.storage.putObject(storageKey, file.buffer, file.mimetype);
+        uploadedKeys.push(storageKey);
+        records.push({ jobId: job.id, filename, mimeType: file.mimetype, category: JobPhotoCategory.WORK, size: file.size, storageKey, data: null, uploadedById: actor.id, uploadedByName: actor.name });
+      }
+      await this.prisma.$transaction(async (tx) => {
+        await tx.jobAttachment.createMany({ data: records });
+        await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} uploaded ${files.length} work document(s).`, color: 'brand', eventType: 'ATTACHMENT_UPLOADED', metadata: { filenames: files.map((file) => this.safeFilename(file.originalname)) } } });
       });
-      await tx.jobDiary.create({
-        data: {
-          jobId: job.id,
-          author: actor.name,
-          text: `${actor.name} uploaded ${files.length} work document(s).`,
-          color: 'brand',
-          eventType: 'ATTACHMENT_UPLOADED',
-          metadata: { filenames: files.map((file) => this.safeFilename(file.originalname)) },
-        },
-      });
-    });
+    } catch (error) {
+      await Promise.all(uploadedKeys.map((key) => this.storage.deleteObjectBestEffort(key)));
+      throw error;
+    }
     return this.findOne(job.reference, actor);
   }
 
   async getAttachmentContent(reference: string, attachmentId: string, actor: AuthenticatedUser) {
     const job = await this.getJob(reference, actor, actor.role === Role.ADMIN);
-    const file = await this.prisma.jobAttachment.findFirst({
-      where: { id: attachmentId, jobId: job.id },
-      select: { filename: true, mimeType: true, size: true, data: true },
-    });
+    const file = await this.prisma.jobAttachment.findFirst({ where: { id: attachmentId, jobId: job.id }, select: { filename: true, mimeType: true, size: true, storageKey: true, data: true } });
     if (!file) throw new NotFoundException('Job attachment not found.');
-    return file;
+    const data = file.storageKey ? await this.storage.getObject(file.storageKey) : file.data ? Buffer.from(file.data) : null;
+    if (!data) throw new NotFoundException('Job attachment content is unavailable.');
+    return { filename: file.filename, mimeType: file.mimeType, size: file.size, data };
   }
+
 
   async claim(reference: string, actor: AuthenticatedUser) {
     if (actor.role !== Role.MANAGER && actor.role !== Role.WORKER) throw new ForbiddenException('Only a Manager or Technician can claim a team job.');

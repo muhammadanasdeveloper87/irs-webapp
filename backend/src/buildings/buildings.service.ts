@@ -7,8 +7,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { BuildingType, Prisma, Role } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 type BuildingStatus = 'active' | 'archived' | 'all';
 interface BuildingListQuery {
@@ -53,7 +55,10 @@ const buildingRelations = {
 
 @Injectable()
 export class BuildingsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(S3StorageService) private readonly storage: S3StorageService,
+  ) {}
 
   private optionalText(value: unknown, field: string, maxLength: number): string | null | undefined {
     if (value === undefined) return undefined;
@@ -302,15 +307,29 @@ export class BuildingsService {
     files.forEach((file) => this.validateBuildingImage(file));
     const building = await this.prisma.building.findFirst({ where: { id: buildingId, archivedAt: null }, select: { id: true } });
     if (!building) throw new NotFoundException('Building not found or archived.');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${buildingId}))`;
-      const count = await tx.buildingImage.count({ where: { buildingId } });
-      if (count + files.length > 10) throw new BadRequestException(`A building can have at most 10 images. There are already ${count}.`);
-      await tx.buildingImage.createMany({ data: files.map((file) => ({
-        buildingId, filename: file.originalname.replace(/[\\/\r\n\"\x00]/g, '_').slice(0, 180) || 'building-image',
-        mimeType: file.mimetype, size: file.size, data: Uint8Array.from(file.buffer),
-      })) });
-    });
+
+    const uploadedKeys: string[] = [];
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${buildingId}))) AS advisory_lock`;
+        const count = await tx.buildingImage.count({ where: { buildingId } });
+        if (count + files.length > 10) throw new BadRequestException(`A building can have at most 10 images. There are already ${count}.`);
+
+        const records = [];
+        for (const file of files) {
+          const filename = file.originalname.replace(/[\\/\r\n"\x00]/g, '_').slice(0, 180) || 'building-image';
+          const storageKey = `buildings/${buildingId}/images/${randomUUID()}-${filename}`;
+          await this.storage.putObject(storageKey, file.buffer, file.mimetype);
+          uploadedKeys.push(storageKey);
+          records.push({ buildingId, filename, mimeType: file.mimetype, size: file.size, storageKey, data: null });
+        }
+        await tx.buildingImage.createMany({ data: records });
+      });
+    } catch (error) {
+      await Promise.all(uploadedKeys.map((key) => this.storage.deleteObjectBestEffort(key)));
+      throw error;
+    }
+
     return this.prisma.buildingImage.findMany({ where: { buildingId }, orderBy: { createdAt: 'asc' }, select: { id: true, filename: true, mimeType: true, size: true, createdAt: true } });
   }
 
@@ -322,15 +341,20 @@ export class BuildingsService {
     }
     const building = await this.prisma.building.findFirst({ where: buildingWhere, select: { id: true } });
     if (!building) throw new NotFoundException('Building not found.');
-    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { filename: true, mimeType: true, size: true, data: true } });
+    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { filename: true, mimeType: true, size: true, storageKey: true, data: true } });
     if (!image) throw new NotFoundException('Building image not found.');
-    return image;
+    const data = image.storageKey ? await this.storage.getObject(image.storageKey) : image.data ? Buffer.from(image.data) : null;
+    if (!data) throw new NotFoundException('Building image content is unavailable.');
+    return { filename: image.filename, mimeType: image.mimeType, size: image.size, data };
   }
 
   async deleteImage(buildingId: string, imageId: string) {
-    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { id: true } });
+    const image = await this.prisma.buildingImage.findFirst({ where: { id: imageId, buildingId }, select: { id: true, storageKey: true } });
     if (!image) throw new NotFoundException('Building image not found.');
     await this.prisma.buildingImage.delete({ where: { id: image.id } });
+    await this.storage.deleteObjectBestEffort(image.storageKey);
     return { success: true };
   }
+
+
 }

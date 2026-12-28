@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { S3StorageService } from '../storage/s3-storage.service';
 
 interface ClientLeakListQuery {
   search?: string;
@@ -89,7 +90,10 @@ type ClientLeakJob = Prisma.JobGetPayload<{
 
 @Injectable()
 export class ClientPortalService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(S3StorageService) private readonly storage: S3StorageService,
+  ) {}
 
   /**
    * Resolve the Client from the authenticated account only. Never accept a
@@ -443,11 +447,14 @@ export class ClientPortalService {
         filename: true,
         mimeType: true,
         size: true,
+        storageKey: true,
         data: true,
       },
     });
 
     if (!photo) throw new NotFoundException('Leak photo not found.');
-    return photo;
+    const data = photo.storageKey ? await this.storage.getObject(photo.storageKey) : photo.data ? Buffer.from(photo.data) : null;
+    if (!data) throw new NotFoundException('Leak photo content is unavailable.');
+    return { filename: photo.filename, mimeType: photo.mimeType, size: photo.size, data };
   }
 }
