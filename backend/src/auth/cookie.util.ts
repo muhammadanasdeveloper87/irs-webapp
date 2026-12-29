@@ -18,7 +18,8 @@ export function readCookie(request: any, name: string): string | undefined {
 }
 
 function cookieBase(name: string, value: string, secure: boolean, path: string): string {
-  return `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+  const sameSite = secure ? 'None' : 'Lax';
+  return `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=${sameSite}${secure ? '; Secure' : ''}`;
 }
 
 export function appendAuthCookies(response: any, accessToken: string, refreshToken: string, accessTtl: number): void {
