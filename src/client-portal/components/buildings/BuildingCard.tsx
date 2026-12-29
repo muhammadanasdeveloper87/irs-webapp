@@ -1,9 +1,10 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { FiHome, FiLayers, FiWind } from "react-icons/fi";
 
 import Card from "@/client-portal/components/card/Card";
-import type { BuildingRecord } from "@/services/buildings.service";
+import { buildingsApi, type BuildingRecord } from "@/services/buildings.service";
 
 const CHIP =
   "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#f1f5f7] px-2.5 py-1 text-[11px] font-bold text-[#5f6f7e]";
@@ -27,8 +28,19 @@ export default function BuildingCard({
 }) {
   return (
     <Card className="flex h-full min-w-0 flex-col px-4 pb-4 pt-4">
-      <div className="grid h-[150px] place-items-center rounded-2xl bg-gradient-to-b from-[#e5f4fc] to-[#cce8f8]">
+      <div className="relative grid h-[150px] place-items-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#e5f4fc] to-[#cce8f8]">
         <FiHome className="size-12 text-[#1989c6]" aria-hidden />
+        {building.images?.[0] && (
+          <Image
+            src={buildingsApi.imageContentUrl(building.id, building.images[0].id)}
+            alt={`${building.name} building`}
+            fill
+            unoptimized
+            sizes="(max-width: 768px) 100vw, 33vw"
+            onError={(event) => { event.currentTarget.style.display = "none"; }}
+            className="object-cover"
+          />
+        )}
       </div>
 
       <h2

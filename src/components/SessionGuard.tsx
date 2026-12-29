@@ -18,7 +18,7 @@ export default function SessionGuard({
   role,
   children,
 }: {
-  role: UserRole;
+  role: UserRole | UserRole[];
   children: React.ReactNode;
 }) {
   const dispatch = useDispatch<typeof store.dispatch>();
@@ -50,7 +50,8 @@ export default function SessionGuard({
         };
 
         if (!active || isExplicitLogoutPending()) return;
-        if (user.role !== role) {
+        const allowedRoles = Array.isArray(role) ? role : [role];
+        if (!allowedRoles.includes(user.role)) {
           sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ user }));
           dispatch(saveUserData({ user }));
           router.replace(getRoleHomePath(user.role));

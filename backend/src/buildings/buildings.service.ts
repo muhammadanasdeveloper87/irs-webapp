@@ -53,6 +53,19 @@ const buildingRelations = {
   },
 } satisfies Prisma.BuildingInclude;
 
+const buildingListRelations = {
+  ...buildingRelations,
+  roofSections: {
+    where: { archivedAt: null },
+    select: { id: true, label: true, squareFeet: true, warranty: true },
+  },
+  images: {
+    orderBy: { createdAt: 'asc' as const },
+    take: 1,
+    select: { id: true, filename: true, mimeType: true, size: true, createdAt: true },
+  },
+} satisfies Prisma.BuildingInclude;
+
 @Injectable()
 export class BuildingsService {
   constructor(
@@ -200,7 +213,7 @@ export class BuildingsService {
       this.prisma.building.count({ where }),
       this.prisma.building.findMany({
         where,
-        include: buildingRelations,
+        include: buildingListRelations,
         orderBy: [{ name: 'asc' }, { createdAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -311,11 +324,11 @@ export class BuildingsService {
     const uploadedKeys: string[] = [];
     try {
       await this.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT 1::int AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${buildingId}))) AS advisory_lock`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${buildingId}))::text AS locked`;
         const count = await tx.buildingImage.count({ where: { buildingId } });
         if (count + files.length > 10) throw new BadRequestException(`A building can have at most 10 images. There are already ${count}.`);
 
-        const records = [];
+        const records: Prisma.BuildingImageCreateManyInput[] = [];
         for (const file of files) {
           const filename = file.originalname.replace(/[\\/\r\n"\x00]/g, '_').slice(0, 180) || 'building-image';
           const storageKey = `buildings/${buildingId}/images/${randomUUID()}-${filename}`;

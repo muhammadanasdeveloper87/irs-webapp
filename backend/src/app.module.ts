@@ -15,11 +15,13 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ClientPortalModule } from './client-portal/client-portal.module';
 import { CustodianPortalModule } from './custodian-portal/custodian-portal.module';
 import { StorageModule } from './storage/storage.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
     PrismaModule,
     StorageModule,
+    NotificationsModule,
     AuthModule,
     ClientsModule,
     BuildingsModule,

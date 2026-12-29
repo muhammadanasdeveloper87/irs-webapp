@@ -34,6 +34,10 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
 
   const userName = user?.name || "Admin";
   const userRole = user?.role || "Admin";
+  const visibleNavData = userRole === "Admin"
+    ? navData
+    : navData.filter((item) => item.url === "/jobs");
+  const visibleAdministrationNavData = userRole === "Admin" ? administrationNavData : [];
 
   const handleLogout = () => {
     void signOut(dispatch, router);
@@ -45,13 +49,13 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
       <div className="flex flex-col">
         {/* Brand Header */}
         <div className="flex items-center justify-between">
-          <Link href="/dashboard" className="flex items-center gap-3 group">
+          <Link href={userRole === "Admin" ? "/dashboard" : "/jobs"} className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-2xl bg-[#0ea5e9] flex items-center justify-center text-white shadow-lg shadow-sky-500/25 group-hover:scale-105 transition-transform">
               <LuHouse className="w-5 h-5" />
             </div>
             <div>
               <h1 className="text-white font-bold text-base tracking-tight leading-snug">
-                IRS Admin
+                {userRole === "Admin" ? "IRS Admin" : "IRS Team"}
               </h1>
               <p className="text-xs text-[#5B6B78] font-normal leading-none">
                 Roofing &amp; HVAC
@@ -78,7 +82,7 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
 
         {/* Nav Items */}
         <nav className="space-y-1.5">
-          {navData.map((item, index) => {
+          {visibleNavData.map((item, index) => {
             const isSelected =
               pathname === item.url ||
               (item.url !== "/" && pathname.startsWith(`${item.url}/`));
@@ -116,7 +120,9 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
         </nav>
 
         {/* Menu Label */}
-        <div className="mt-8 mb-2 px-3">
+        {userRole === "Admin" && (
+          <>
+          <div className="mt-8 mb-2 px-3">
           <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             ADMINISTRATION
           </span>
@@ -124,7 +130,7 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
 
         {/* Administration Nav Data Items */}
         <nav className="space-y-1.5">
-          {administrationNavData.map((item, index) => {
+          {visibleAdministrationNavData.map((item, index) => {
             const isSelected =
               pathname === item.url ||
               (item.url !== "/" && pathname.startsWith(`${item.url}/`));
@@ -160,6 +166,8 @@ export default function   Sidebar({ closeMobileMenu }: SidebarProps) {
             );
           })}
         </nav>
+          </>
+        )}
       </div>
 
       {/* Bottom Section */}

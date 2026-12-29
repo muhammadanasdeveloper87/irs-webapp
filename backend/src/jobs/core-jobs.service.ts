@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
 import { S3StorageService } from '../storage/s3-storage.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const coreJobInclude = {
   building: { select: { id: true, name: true, address: true, type: true, clientId: true } },
@@ -42,6 +43,15 @@ const coreJobInclude = {
   hvacPmVisit: { include: { hvacUnit: { select: { id: true, name: true } } } },
   customDetails: true,
   manager: { select: { id: true, name: true } },
+} satisfies Prisma.JobInclude;
+
+// Job tables only need summary data. Load history/photos only on the detail route.
+const coreJobListInclude = {
+  ...coreJobInclude,
+  diary: { take: 0 },
+  notes: { take: 0 },
+  photos: { take: 0, orderBy: { createdAt: 'asc' as const }, select: { id: true, filename: true, mimeType: true, category: true, size: true, createdAt: true, updatedAt: true } },
+  attachments: { take: 0, orderBy: { createdAt: 'asc' as const }, select: { id: true, filename: true, mimeType: true, category: true, size: true, uploadedByName: true, createdAt: true } },
 } satisfies Prisma.JobInclude;
 
 type CoreJob = Prisma.JobGetPayload<{ include: typeof coreJobInclude }>;
@@ -101,6 +111,7 @@ export class CoreJobsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(S3StorageService) private readonly storage: S3StorageService,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
   private text(value: unknown, field: string, max: number, required = false): string {
@@ -397,7 +408,7 @@ export class CoreJobsService {
       this.prisma.job.count({ where }),
       this.prisma.job.findMany({
         where,
-        include: coreJobInclude,
+        include: coreJobListInclude,
         orderBy: [{ createdAt: 'desc' }, { updatedAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -765,6 +776,16 @@ export class CoreJobsService {
         });
       }
     });
+    if (statusChanged && nextStatus === JobStatus.COMPLETED && actor.role === Role.WORKER) {
+      await this.notifications.notifyJobCompleted({
+        actorId: actor.id,
+        actorName: actor.name,
+        reference: job.reference,
+        clientId: job.clientId || job.building?.clientId,
+        buildingName: job.building?.name,
+        jobType: job.type,
+      });
+    }
     return this.findOne(job.reference, actor);
   }
 
@@ -1044,12 +1065,14 @@ export class CoreJobsService {
     if (actor.role !== Role.MANAGER && actor.role !== Role.WORKER) throw new ForbiddenException('Only a Manager or Technician can claim a team job.');
     const job = await this.getJob(reference, actor, false);
     if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED_BY_WORKER) throw new BadRequestException('Only active jobs can be claimed.');
+    let didClaim = false;
     await this.prisma.$transaction(async (tx) => {
       if (actor.role === Role.MANAGER) {
         if (job.managerId === actor.id) return;
         const claimed = await tx.job.updateMany({ where: { id: job.id, managerId: null, archivedAt: null }, data: { managerId: actor.id } });
         if (claimed.count !== 1) throw new ConflictException('Another Manager has already claimed this job.');
         await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} claimed the Manager slot for this job.`, color: 'brand', eventType: 'MANAGER_CLAIMED', metadata: { managerId: actor.id } } });
+        didClaim = true;
       } else {
         if (job.assignments.some((item) => item.userId === actor.id)) return;
         if (!job.isAllTeam || job.assignments.length > 0) throw new ConflictException('Another Technician has already claimed or been assigned this job.');
@@ -1057,8 +1080,20 @@ export class CoreJobsService {
         if (claimed.count !== 1) throw new ConflictException('Another Technician has just claimed this job. Refresh the job list.');
         await tx.jobAssignment.create({ data: { jobId: job.id, userId: actor.id } });
         await tx.jobDiary.create({ data: { jobId: job.id, author: actor.name, text: `${actor.name} claimed this job as its Technician.`, color: 'brand', eventType: 'TECHNICIAN_CLAIMED', metadata: { technicianId: actor.id } } });
+        didClaim = true;
       }
     });
+    if (didClaim) {
+      await this.notifications.notifyJobClaimed({
+        actorId: actor.id,
+        actorName: actor.name,
+        reference: job.reference,
+        clientId: job.clientId || job.building?.clientId,
+        buildingName: job.building?.name,
+        roleLabel: actor.role === Role.MANAGER ? 'Manager' : 'Technician',
+        jobType: job.type,
+      });
+    }
     return this.findOne(job.reference, actor);
   }
 
