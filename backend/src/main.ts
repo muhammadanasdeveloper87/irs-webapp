@@ -22,6 +22,17 @@ async function bootstrap(): Promise<void> {
   }
 
   const app = await NestFactory.create(AppModule);
+  app.use((request: any, response: any, next: () => void) => {
+    const startedAt = process.hrtime.bigint();
+    response.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      if (durationMs >= Number(process.env.SLOW_HTTP_LOG_MS || 750)) {
+        // Path only (not query string) keeps tokens and search terms out of logs.
+        console.warn(`[IRS slow API] ${request.method} ${request.path} ${response.statusCode} ${durationMs.toFixed(0)}ms`);
+      }
+    });
+    next();
+  });
   app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();
 

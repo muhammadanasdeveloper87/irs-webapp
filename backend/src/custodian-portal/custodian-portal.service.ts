@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
 import { S3StorageService } from '../storage/s3-storage.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 type UploadedPhoto = {
   originalname: string;
@@ -82,6 +83,7 @@ export class CustodianPortalService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(S3StorageService) private readonly storage: S3StorageService,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
 
   private async requireCustodian(actor: AuthenticatedUser): Promise<string> {
@@ -89,20 +91,13 @@ export class CustodianPortalService {
       throw new ForbiddenException('This account is not linked to a Custodian client profile.');
     }
 
-    const [client, user] = await Promise.all([
-      this.prisma.client.findFirst({
-        where: { id: actor.clientId, archivedAt: null },
-        select: { id: true, name: true },
-      }),
-      this.prisma.user.findFirst({
-        where: { id: actor.id, role: Role.CUSTODIAN, disabledAt: null, clientId: actor.clientId },
-        select: { id: true },
-      }),
-    ]);
-
-    if (!client || !user) {
-      throw new NotFoundException('Custodian portal account is not available.');
-    }
+    // AccessTokenGuard has already verified the active user, role, client link and session.
+    // Recheck only whether the linked Client is still active.
+    const client = await this.prisma.client.findFirst({
+      where: { id: actor.clientId, archivedAt: null },
+      select: { id: true },
+    });
+    if (!client) throw new NotFoundException('Custodian portal account is not available.');
     return client.id;
   }
 
@@ -409,6 +404,13 @@ export class CustodianPortalService {
       }
       throw error;
     }
+    await this.notifications.notifyLeakReported({
+      actorId: actor.id,
+      actorName: actor.name,
+      reference: job.reference,
+      clientId,
+      buildingName: building.name,
+    });
     return {
       id: job.id,
       reference: job.reference,

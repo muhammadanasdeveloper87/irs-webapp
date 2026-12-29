@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from "react";
 import Sidebar from "../sidebar/Sidebar";
 import { HiBars3 } from "react-icons/hi2";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -41,17 +42,24 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             <div className="w-8 h-8 rounded-xl bg-[#0ea5e9] flex items-center justify-center text-white font-bold text-xs">
               IRS
             </div>
-            <span className="font-bold text-sm">IRS Admin</span>
+            <span className="font-bold text-sm">IRS Workspace</span>
           </div>
-          <button
+          <div className="flex items-center gap-2">
+            <NotificationBell dark />
+            <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800"
             aria-label="Open menu"
           >
             <HiBars3 className="size-6" />
-          </button>
+            </button>
+          </div>
         </header>
+
+        <div className="sticky top-0 z-30 hidden h-14 items-center justify-end border-b border-slate-200 bg-white px-6 lg:flex">
+          <NotificationBell />
+        </div>
 
         <main className="flex-1 overflow-y-auto">
           {children}

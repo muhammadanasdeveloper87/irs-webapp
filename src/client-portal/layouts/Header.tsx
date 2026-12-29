@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { FiHome, FiLogOut } from "react-icons/fi";
 import ActionButton from "@/client-portal/components/actionButton";
+import NotificationBell from "@/components/NotificationBell";
 import store from "@/store";
 import { logoutUser } from "@/store/reducers/auth-slice";
 import { AUTH_SESSION_KEY, type AuthUser } from "@/utils/authSession";
@@ -53,6 +54,7 @@ export default function HeaderNavbar({ userName }: HeaderNavbarProps) {
 
         {/* User + Sign out */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <NotificationBell />
           {name && (
             <div
               title={name}

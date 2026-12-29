@@ -1,4 +1,4 @@
-import { apiClient, getApiErrorMessage } from '@/services/auth.service';
+import { apiClient, getApiBaseUrl, getApiErrorMessage } from '@/services/auth.service';
 
 export type BuildingType = 'ROOFING' | 'HVAC' | 'BOTH';
 export type BuildingWarrantySummary = 'ALL' | 'SOME' | 'NONE';
@@ -93,6 +93,10 @@ export const buildingsApi = {
     files.forEach((file) => form.append('images', file));
     const response = await apiClient.post<BuildingImageRecord[]>(`/buildings/${encodeURIComponent(id)}/images`, form);
     return response.data;
+  },
+
+  imageContentUrl(id: string, imageId: string): string {
+    return `${getApiBaseUrl()}/buildings/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}/content`;
   },
 
   async getImage(id: string, imageId: string): Promise<Blob> {

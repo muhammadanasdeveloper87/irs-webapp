@@ -135,6 +135,7 @@ model User {
   jobAssignments     JobAssignment[]
   managerJobs        Job[]            @relation("JobManager")
   approvalDecisions  JobApproval[]
+  notifications      Notification[]
 
   @@index([clientId])
 }
@@ -502,4 +503,22 @@ model JobApproval {
   @@index([jobId, createdAt])
   @@index([decision, createdAt])
   @@index([decidedById])
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  title      String
+  message    String
+  link       String?
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt, createdAt(sort: Desc)])
 }

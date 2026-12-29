@@ -55,5 +55,5 @@ export function getRoleHomePath(role: UserRole): string {
   if (role === 'Admin') return '/dashboard';
   if (role === 'client') return '/client/clients';
   if (role === 'custodian') return '/custodian/report-leak';
-  return '/login?teamAppRequired=1';
+  return '/jobs';
 }

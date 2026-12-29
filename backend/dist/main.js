@@ -22,6 +22,17 @@ async function bootstrap() {
         throw new Error('Set JWT_ACCESS_SECRET in backend/.env (minimum 32 characters).');
     }
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    app.use((request, response, next) => {
+        const startedAt = process.hrtime.bigint();
+        response.on('finish', () => {
+            const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+            if (durationMs >= Number(process.env.SLOW_HTTP_LOG_MS || 750)) {
+                // Path only (not query string) keeps tokens and search terms out of logs.
+                console.warn(`[IRS slow API] ${request.method} ${request.path} ${response.statusCode} ${durationMs.toFixed(0)}ms`);
+            }
+        });
+        next();
+    });
     app.setGlobalPrefix('api/v1');
     app.enableShutdownHooks();
     const allowedOrigins = (process.env.FRONTEND_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')

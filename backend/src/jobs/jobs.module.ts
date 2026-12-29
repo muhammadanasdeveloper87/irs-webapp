@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { CoreJobsController } from './core-jobs.controller';
 import { CoreJobsService } from './core-jobs.service';
 
@@ -7,7 +8,7 @@ import { CoreJobsService } from './core-jobs.service';
 // intentionally no longer registered, so All Team/role/reference rules cannot
 // be bypassed through a parallel legacy endpoint.
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, NotificationsModule],
   controllers: [CoreJobsController],
   providers: [CoreJobsService],
 })

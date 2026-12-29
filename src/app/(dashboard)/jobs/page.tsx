@@ -45,8 +45,10 @@ export default function JobsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    try { setIsAdmin(parseSessionUser(window.sessionStorage.getItem(AUTH_SESSION_KEY))?.role === 'Admin'); }
-    catch { setIsAdmin(false); }
+    try {
+      const role = parseSessionUser(window.sessionStorage.getItem(AUTH_SESSION_KEY))?.role;
+      setIsAdmin(role === 'Admin');
+    } catch { setIsAdmin(false); }
   }, []);
 
   const filters = useForm<FilterFormInputs>({ defaultValues: { status: '', assignee: '', client: '', assignment: '' } });
@@ -71,6 +73,7 @@ export default function JobsPage() {
 
   const loadFormOptions = useCallback(async () => {
     try {
+      if (parseSessionUser(window.sessionStorage.getItem(AUTH_SESSION_KEY))?.role !== 'Admin') return;
       const [buildings, clients, sections, units, members] = await Promise.all([
         buildingsApi.list({ status: 'active', page: 1, limit: 100 }),
         clientsApi.list({ status: 'active', page: 1, limit: 100 }),
@@ -219,7 +222,7 @@ export default function JobsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {isAdmin && <ActionButton label={isArchivedView ? 'Active jobs' : 'Archived'} variant="secondary" className="rounded-full shadow-sm" onClick={() => setIsArchivedView((current) => !current)} />}
-          {!isArchivedView && (
+          {!isArchivedView && isAdmin && (
             <ModalButton open={createOpen} setOpen={setCreateOpen} title="Quick Create Job" trigger={<ActionButton icon={<TbClipboardText className="size-6" />} label="Quick create" className="shadow-md" />}>
               <JobsForm
                 buildingOptions={buildingOptions}
