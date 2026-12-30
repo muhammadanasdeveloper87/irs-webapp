@@ -54,7 +54,6 @@ export default function TeamPage() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
-  const [inviteLink, setInviteLink] = useState('');
   const [detailFirstName, setDetailFirstName] = useState('');
   const [detailLastName, setDetailLastName] = useState('');
   const [detailPhone, setDetailPhone] = useState('');
@@ -115,12 +114,12 @@ export default function TeamPage() {
     setSaving(true);
     try {
       const result = await teamApi.invite(form);
-      setInviteLink(result.inviteUrl);
       showNotification({
         status: 'success',
-        title: 'Invitation link created',
-        message: `Share the secure invitation link with ${result.email}. The link expires in 7 days.`,
+        title: 'Invitation sent',
+        message: `An email to set the password was sent to ${result.email}. The link expires in 7 days.`,
       });
+      setAddMemberOpen(false);
       addMemberForm.reset({ name: '', email: '', role: 'Technician' });
     } catch (error) {
       showNotification({ status: 'error', title: 'Invitation failed', message: getApiErrorMessage(error) });
@@ -132,17 +131,7 @@ export default function TeamPage() {
   const closeInviteModal = () => {
     if (saving) return;
     setAddMemberOpen(false);
-    setInviteLink('');
     addMemberForm.reset({ name: '', email: '', role: 'Technician' });
-  };
-
-  const handleCopyInviteLink = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      showNotification({ status: 'success', title: 'Invite link copied', message: 'Share this link with the team member.' });
-    } catch {
-      showNotification({ status: 'warning', title: 'Copy unavailable', message: 'Select and copy the invitation link from the field.' });
-    }
   };
 
   const handleSaveDetail = async () => {
@@ -405,37 +394,22 @@ export default function TeamPage() {
         <div className="flex items-center gap-3">
           <ModalButton
             open={addMemberOpen}
-            setOpen={(open) => { if (open) { setInviteLink(''); setAddMemberOpen(true); } else closeInviteModal(); }}
+            setOpen={(open) => { if (open) setAddMemberOpen(true); else closeInviteModal(); }}
             title="Add team member"
             trigger={<ActionButton icon={<HiPlus className="size-4 stroke-[2.5]" />} label="Add member" className="shadow-md" />}
           >
-            {inviteLink ? (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-800">
-                  <p className="font-bold">Invitation link created</p>
-                  <p className="mt-1">Email delivery is not configured in this project yet. Copy this secure link and share it with the team member.</p>
-                </div>
-                <label className="block text-xs font-semibold text-slate-600">Invitation link</label>
-                <input readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700" />
-                <ButtonContainer>
-                  <ActionButton label="Done" variant="secondary" onClick={closeInviteModal} />
-                  <ActionButton label="Copy invite link" onClick={() => void handleCopyInviteLink()} />
-                </ButtonContainer>
+            <form onSubmit={addMemberForm.handleSubmit(handleAddMemberSubmit)} className="space-y-4">
+              <p className="-mt-3 mb-2 text-sm font-medium text-slate-500">They will receive an email with a secure link to set their password.</p>
+              <InputFields label="Full name" fieldName="name" control={addMemberForm.control} rules={{ required: 'Full name is required' }} error={addMemberForm.formState.errors.name} placeholder="e.g. Alex Morgan" />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <InputFields label="Email" fieldName="email" type="email" control={addMemberForm.control} rules={{ required: 'Email is required', pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' } }} error={addMemberForm.formState.errors.email} placeholder="name@irsroofing.com" />
+                <SelectFields label="Role" fieldName="role" control={addMemberForm.control} options={roleOptions} placeholder="Technician" />
               </div>
-            ) : (
-              <form onSubmit={addMemberForm.handleSubmit(handleAddMemberSubmit)} className="space-y-4">
-                <p className="-mt-3 mb-2 text-sm font-medium text-slate-500">Create a secure invitation link for access to IRS Admin.</p>
-                <InputFields label="Full name" fieldName="name" control={addMemberForm.control} rules={{ required: 'Full name is required' }} error={addMemberForm.formState.errors.name} placeholder="e.g. Alex Morgan" />
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <InputFields label="Email" fieldName="email" type="email" control={addMemberForm.control} rules={{ required: 'Email is required', pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' } }} error={addMemberForm.formState.errors.email} placeholder="name@irsroofing.com" />
-                  <SelectFields label="Role" fieldName="role" control={addMemberForm.control} options={roleOptions} placeholder="Technician" />
-                </div>
-                <ButtonContainer>
-                  <ActionButton label="Cancel" variant="secondary" onClick={closeInviteModal} />
-                  <ActionButton label="Send invite" type="submit" isLoading={saving} />
-                </ButtonContainer>
-              </form>
-            )}
+              <ButtonContainer>
+                <ActionButton label="Cancel" variant="secondary" onClick={closeInviteModal} />
+                <ActionButton label="Send invite" type="submit" isLoading={saving} />
+              </ButtonContainer>
+            </form>
           </ModalButton>
         </div>
       </div>
