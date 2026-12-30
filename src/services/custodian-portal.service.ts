@@ -1,3 +1,4 @@
+import { compressImage } from '@/services/image-compress';
 import { apiClient, getApiErrorMessage } from '@/services/auth.service';
 
 export type CustodianLeakStatus = 'Reported' | 'In progress' | 'Awaiting approval' | 'Completed';
@@ -121,7 +122,7 @@ export const custodianPortalApi = {
     onProgress?: (percent: number) => void,
   ): Promise<PhotoUploadResult> {
     const form = new FormData();
-    form.append('photo', photo);
+    form.append('photo', await compressImage(photo));
     form.append('uploadId', uploadId);
     const response = await apiClient.post<PhotoUploadResult>(
       `/custodian-portal/leaks/${encodeURIComponent(reference)}/photos`,

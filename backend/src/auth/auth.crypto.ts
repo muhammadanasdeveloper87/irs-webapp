@@ -115,3 +115,9 @@ export function verifyAccessToken(token: string, secret: string): AccessTokenPay
     return null;
   }
 }
+
+// Socket tickets are signed with a derived key, so a ticket is never accepted as
+// an API access token (and an access token is never accepted as a ticket).
+export function socketTicketKey(secret: string): string {
+  return createHmac('sha256', secret).update('irs-socket-ticket').digest('base64url');
+}

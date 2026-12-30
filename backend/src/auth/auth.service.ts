@@ -18,6 +18,7 @@ import {
   createRefreshToken,
   hashRefreshToken,
   signAccessToken,
+  socketTicketKey,
   verifyAccessToken,
   verifyPassword,
 } from './auth.crypto';
@@ -167,14 +168,31 @@ export class AuthService {
     };
   }
 
-  // ACCESS TOKEN VALIDATION
-  async authenticateAccessToken(
-    token: string,
-  ): Promise<AuthenticatedUser> {
-    const payload = verifyAccessToken(
-      token,
-      this.accessSecret,
+  // SHORT-LIVED SOCKET TICKET
+  // Lets the browser open Socket.IO directly against the API host, where the
+  // auth cookie (set through the frontend's HTTPS rewrite) is not sent.
+  createSocketTicket(user: AuthenticatedUser): string {
+    return signAccessToken(
+      { sub: user.id, sid: user.sessionId, role: user.role, clientId: user.clientId },
+      socketTicketKey(this.accessSecret),
+      60,
     );
+  }
+
+  authenticateSocketTicket(ticket: string): Promise<AuthenticatedUser> {
+    return this.authenticateToken(ticket, socketTicketKey(this.accessSecret));
+  }
+
+  // ACCESS TOKEN VALIDATION
+  authenticateAccessToken(token: string): Promise<AuthenticatedUser> {
+    return this.authenticateToken(token, this.accessSecret);
+  }
+
+  private async authenticateToken(
+    token: string,
+    secret: string,
+  ): Promise<AuthenticatedUser> {
+    const payload = verifyAccessToken(token, secret);
 
     if (!payload) {
       throw new UnauthorizedException(

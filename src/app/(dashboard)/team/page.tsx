@@ -28,7 +28,6 @@ const roleOptions = [
 const statusOptions = [
   { label: 'On duty', value: 'On duty' },
   { label: 'Off today', value: 'Off today' },
-  { label: 'Admin', value: 'Admin' },
   { label: 'Inactive', value: 'Inactive' },
 ];
 
@@ -76,7 +75,9 @@ export default function TeamPage() {
     setRequestError('');
     try {
       const response = await teamApi.list('all');
-      setMembers(response.data);
+      console.log('Team members loaded:', response.data);
+      const filterAdminMembers = response.data.filter((member: TeamMemberItem) => member.role !== 'Admin');
+      setMembers(filterAdminMembers);
     } catch (error) {
       setRequestError(getApiErrorMessage(error));
     } finally {

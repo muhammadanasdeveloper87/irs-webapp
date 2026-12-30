@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { HiArrowLeft, HiArrowUturnLeft, HiArchiveBox, HiPencilSquare, HiPlus } from 'react-icons/hi2';
 import BuildingForm from '@/components/form-components/BuildingForm';
-import { authApi, type ApiRole } from '@/services/auth.service';
+import { useSelector } from 'react-redux';
 import { clientsApi, type ClientRecord } from '@/services/clients.service';
 import {
   buildingsApi,
@@ -40,7 +40,7 @@ export default function BuildingsPage() {
   const { showNotification } = useJobs();
   const [buildings, setBuildings] = useState<BuildingRecord[]>([]);
   const [clients, setClients] = useState<ClientRecord[]>([]);
-  const [userRole, setUserRole] = useState<ApiRole | null>(null);
+  const userRole = useSelector((state: { auth: { user: { role: string } | null } }) => state.auth.user?.role);
   const [statusTab, setStatusTab] = useState<StatusTab>('active');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<BuildingType | ''>('');
@@ -56,15 +56,7 @@ export default function BuildingsPage() {
   const [requestError, setRequestError] = useState('');
   const [clientLoadError, setClientLoadError] = useState('');
   const pageSize = 10;
-  const isAdmin = userRole === 'ADMIN';
-
-  useEffect(() => {
-    let cancelled = false;
-    authApi.me()
-      .then(({ user }) => { if (!cancelled) setUserRole(user.role); })
-      .catch(() => { if (!cancelled) setUserRole(null); });
-    return () => { cancelled = true; };
-  }, []);
+  const isAdmin = userRole === 'Admin';
 
   useEffect(() => {
     if (!isAdmin) return;

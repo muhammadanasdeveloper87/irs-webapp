@@ -209,7 +209,7 @@ export class BuildingsService {
     if (query.type) where.type = this.validateType(query.type);
     if (query.clientId && user.role === Role.ADMIN) where.clientId = query.clientId;
 
-    const [total, buildings] = await this.prisma.$transaction([
+    const [total, buildings] = await Promise.all([
       this.prisma.building.count({ where }),
       this.prisma.building.findMany({
         where,

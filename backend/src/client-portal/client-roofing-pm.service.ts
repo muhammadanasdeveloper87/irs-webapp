@@ -296,7 +296,7 @@ export class ClientRoofingPmService {
     }
 
     const where: Prisma.JobWhereInput = { AND: conditions };
-    const [total, records] = await this.prisma.$transaction([
+    const [total, records] = await Promise.all([
       this.prisma.job.count({ where }),
       this.prisma.job.findMany({
         where,

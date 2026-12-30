@@ -128,7 +128,7 @@ export default function BuildingForm({ initialBuilding, clients, onSubmit, onCan
         <label className={labelClassName} htmlFor="building-client">Linked client</label>
         <select id="building-client" {...form.register('clientId')} className={fieldClassName} disabled={isSubmitting}>
           <option value="">No client assigned</option>
-          {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+          {clients.map((client) => <option key={client.id} value={client.id}>{client.contactName}</option>)}
         </select>
         <p className="mt-1 text-xs text-slate-400">Only active clients can be linked to a building.</p>
       </div>

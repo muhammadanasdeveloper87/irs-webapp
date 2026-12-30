@@ -2,7 +2,9 @@ import { resolve } from 'node:path';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import compression from 'compression';
 import { AppModule } from './app.module';
+import { isAllowedOrigin } from './common/allowed-origins';
 
 function loadEnvironment(): void {
   try {
@@ -33,20 +35,17 @@ async function bootstrap(): Promise<void> {
     });
     next();
   });
+  // gzip JSON responses (job lists are large and repetitive).
+  app.use(compression());
   app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();
-
-  const allowedOrigins = (process.env.FRONTEND_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
 
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (error: Error | null, allow?: boolean) => void,
     ): void => {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      if (isAllowedOrigin(origin)) return callback(null, true);
       return callback(new Error('Origin is not allowed by IRS API CORS policy.'), false);
     },
     credentials: true,

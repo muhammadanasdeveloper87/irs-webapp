@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { NotificationsGateway } from './notifications.gateway';
 
-type NotificationEvent = 'LEAK_REPORTED' | 'JOB_COMPLETED' | 'JOB_CLAIMED';
+type NotificationEvent = 'JOB_CREATED' | 'LEAK_REPORTED' | 'JOB_COMPLETED' | 'JOB_CLAIMED';
 interface NotificationContext {
   actorId: string;
   actorName: string;
@@ -22,6 +22,18 @@ export class NotificationsService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(NotificationsGateway) private readonly gateway: NotificationsGateway,
   ) {}
+
+  async notifyJobCreated(context: NotificationContext): Promise<void> {
+    const building = context.buildingName ? ` for ${context.buildingName}` : '';
+    await this.createForEvent('JOB_CREATED', context, {
+      title: `New job · ${context.reference}`,
+      message: `${context.actorName} created ${context.reference}${building}.`,
+      linkForRole: (role) => role === Role.CLIENT
+        ? context.jobType === 'LEAK' ? `/client/leaks/${encodeURIComponent(context.reference)}`
+          : context.jobType === 'ROOFING_PM' ? `/client/roofing-pms/${encodeURIComponent(context.reference)}` : '/client/clients'
+        : `/jobs/${encodeURIComponent(context.reference)}`,
+    });
+  }
 
   async notifyLeakReported(context: NotificationContext): Promise<void> {
     const building = context.buildingName ? ` for ${context.buildingName}` : '';

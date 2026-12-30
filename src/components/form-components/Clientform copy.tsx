@@ -62,7 +62,7 @@ export default function Clientform({
           {form.formState.errors.name && <p className="mt-1 text-xs text-rose-600">{form.formState.errors.name.message}</p>}
         </div>
         <div>
-          <label className={labelClass} htmlFor="client-contact">Primary contact</label>
+          <label className={labelClass} htmlFor="client-contact">Client Name</label>
           <input
             id="client-contact"
             {...form.register('contactName', { maxLength: { value: 160, message: 'Maximum 160 characters.' } })}

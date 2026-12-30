@@ -1,10 +1,15 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const node_path_1 = require("node:path");
 require("reflect-metadata");
 const core_1 = require("@nestjs/core");
 const swagger_1 = require("@nestjs/swagger");
+const compression_1 = __importDefault(require("compression"));
 const app_module_1 = require("./app.module");
+const allowed_origins_1 = require("./common/allowed-origins");
 function loadEnvironment() {
     try {
         // Node 22 provides a built-in .env loader; values already set in the process win.
@@ -33,15 +38,13 @@ async function bootstrap() {
         });
         next();
     });
+    // gzip JSON responses (job lists are large and repetitive).
+    app.use((0, compression_1.default)());
     app.setGlobalPrefix('api/v1');
     app.enableShutdownHooks();
-    const allowedOrigins = (process.env.FRONTEND_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean);
     app.enableCors({
         origin: (origin, callback) => {
-            if (!origin || allowedOrigins.includes(origin))
+            if ((0, allowed_origins_1.isAllowedOrigin)(origin))
                 return callback(null, true);
             return callback(new Error('Origin is not allowed by IRS API CORS policy.'), false);
         },

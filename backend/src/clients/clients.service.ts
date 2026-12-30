@@ -385,7 +385,7 @@ export class ClientsService {
       );
     }
 
-    const [total, clients] = await this.prisma.$transaction([
+    const [total, clients] = await Promise.all([
       this.prisma.client.count({ where }),
 
       this.prisma.client.findMany({

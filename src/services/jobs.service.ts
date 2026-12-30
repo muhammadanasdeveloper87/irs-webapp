@@ -1,4 +1,5 @@
 import { apiClient, getApiErrorMessage } from '@/services/auth.service';
+import { compressImage } from '@/services/image-compress';
 import type { JobItem, JobAssigned, JobDiaryItem } from '@/utils/lists';
 
 export type JobType = 'Leak' | 'Roofing PM' | 'HVAC PM' | 'Custom Assignment';
@@ -218,7 +219,8 @@ export const jobsApi = {
     let latest: JobRecord | null = null;
     for (let offset = 0; offset < files.length; offset += 5) {
       const form = new FormData();
-      files.slice(offset, offset + 5).forEach((file) => form.append('photos', file));
+      const batch = await Promise.all(files.slice(offset, offset + 5).map(compressImage));
+      batch.forEach((file) => form.append('photos', file));
       form.append('category', category);
       const response = await apiClient.post<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/photos`, form);
       latest = response.data;
@@ -228,7 +230,7 @@ export const jobsApi = {
 
   async replacePhoto(reference: string, photoId: string, file: File): Promise<JobRecord> {
     const form = new FormData();
-    form.append('photo', file);
+    form.append('photo', await compressImage(file));
     const response = await apiClient.put<JobRecord>(`${CORE_JOBS}/${encodeURIComponent(reference)}/photos/${encodeURIComponent(photoId)}`, form);
     return response.data;
   },

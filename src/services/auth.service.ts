@@ -28,7 +28,7 @@ export const apiClient = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 10_000,
+  timeout: 60_000,
 });
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -41,6 +41,8 @@ apiClient.interceptors.request.use((config) => {
     config.data instanceof FormData
   ) {
     config.headers.delete('Content-Type');
+    // Photo/document uploads need far longer than a normal API call.
+    config.timeout = 300_000;
   }
 
   return config;
