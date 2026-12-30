@@ -23,7 +23,6 @@ Set the Supabase URLs, `JWT_ACCESS_SECRET`, frontend origins, and bootstrap admi
 - API prefix: `/api/v1`
 - Health: `GET http://localhost:4000/api/v1/health`
 - Swagger: `http://localhost:4000/docs`
-- Authentication/session API: see [AUTHENTICATION.md](./AUTHENTICATION.md)
 
 `db:seed-admin` creates the first Admin from environment variables. It does not create demo accounts or store plaintext passwords.
 
