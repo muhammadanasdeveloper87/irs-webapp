@@ -1,4 +1,4 @@
-// Backend root folder mein rakhein (.env ke saath) aur chalayein:
+// Place this in the backend root folder (next to .env) and run it:
 //   npx tsx test-smtp.ts receiver@example.com
 import 'reflect-metadata';
 import { SmtpMailerService } from './src/email/smtp-mailer.service';

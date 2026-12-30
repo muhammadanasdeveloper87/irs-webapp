@@ -41,7 +41,7 @@ const DynamicTabs = ({ steps, onChange }: TabsProps) => {
                   : "bg-white text-slate-600 hover:text-slate-900 border border-slate-200/80 hover:bg-slate-50 shadow-sm"
               )}
             >
-              {/* Icon render ho raha hai yahan */}
+              {/* Render the icon here */}
               {step.icon && <span className="text-lg">{step.icon}</span>}
               <span>{step.title} {step.count !== undefined && `(${step.count})`}</span>
             </button>
