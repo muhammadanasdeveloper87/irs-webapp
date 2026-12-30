@@ -36,7 +36,7 @@ export const navData: NavItem[] = [
     label: "Approvals",
     icon: <HiOutlineCheckCircle className="size-5" />,
     url: "/approvals",
-    badge: 3,
+    // badge: 3,
   },
   {
     label: "Buildings",

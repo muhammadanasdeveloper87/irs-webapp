@@ -46,13 +46,7 @@ const coreJobInclude = {
 } satisfies Prisma.JobInclude;
 
 // Job tables only need summary data. Load history/photos only on the detail route.
-const coreJobListInclude = {
-  ...coreJobInclude,
-  diary: { take: 0 },
-  notes: { take: 0 },
-  photos: { take: 0, orderBy: { createdAt: 'asc' as const }, select: { id: true, filename: true, mimeType: true, category: true, size: true, createdAt: true, updatedAt: true } },
-  attachments: { take: 0, orderBy: { createdAt: 'asc' as const }, select: { id: true, filename: true, mimeType: true, category: true, size: true, uploadedByName: true, createdAt: true } },
-} satisfies Prisma.JobInclude;
+const { diary: _diary, notes: _notes, photos: _photos, attachments: _attachments, ...coreJobListInclude } = coreJobInclude;
 
 type CoreJob = Prisma.JobGetPayload<{ include: typeof coreJobInclude }>;
 type Upload = { originalname: string; mimetype: string; size: number; buffer: Buffer };
@@ -404,7 +398,7 @@ export class CoreJobsService {
     }
     const where: Prisma.JobWhereInput = { AND: conditions };
 
-    const [total, records] = await this.prisma.$transaction([
+    const [total, records] = await Promise.all([
       this.prisma.job.count({ where }),
       this.prisma.job.findMany({
         where,
@@ -414,7 +408,7 @@ export class CoreJobsService {
         take: limit,
       }),
     ]);
-    return { data: records.map((job) => this.serialize(job, actor)), meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+    return { data: records.map((job) => this.serialize({ ...job, diary: [], notes: [], photos: [], attachments: [] }, actor)), meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
 
   async findOne(reference: string, actor: AuthenticatedUser) {
@@ -600,6 +594,16 @@ export class CoreJobsService {
           include: coreJobInclude,
         });
       });
+      // Not awaited: the person creating the job should not wait for the fan-out.
+      // notifyJobCreated catches and logs its own errors.
+      void this.notifications.notifyJobCreated({
+        actorId: actor.id,
+        actorName: actor.name,
+        reference: created.reference,
+        clientId: created.clientId || created.building?.clientId,
+        buildingName: created.building?.name,
+        jobType: created.type,
+      });
       return this.serialize(created, actor);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -777,7 +781,7 @@ export class CoreJobsService {
       }
     });
     if (statusChanged && nextStatus === JobStatus.COMPLETED && actor.role === Role.WORKER) {
-      await this.notifications.notifyJobCompleted({
+      void this.notifications.notifyJobCompleted({
         actorId: actor.id,
         actorName: actor.name,
         reference: job.reference,
@@ -945,14 +949,18 @@ export class CoreJobsService {
 
     const uploadedKeys: string[] = [];
     try {
-      const records: Prisma.JobPhotoCreateManyInput[] = [];
-      for (const file of files) {
+      // allSettled: every finished upload is known before any cleanup runs.
+      const results = await Promise.allSettled(files.map(async (file): Promise<Prisma.JobPhotoCreateManyInput> => {
         const filename = this.safeFilename(file.originalname);
         const storageKey = `jobs/${job.id}/photos/${randomUUID()}-${filename}`;
         await this.storage.putObject(storageKey, file.buffer, file.mimetype);
         uploadedKeys.push(storageKey);
-        records.push({ jobId: job.id, filename, mimeType: file.mimetype, category, size: file.size, storageKey, data: null });
-      }
+        return { jobId: job.id, filename, mimeType: file.mimetype, category, size: file.size, storageKey, data: null };
+      }));
+      const records = results.map((result) => {
+        if (result.status === 'rejected') throw result.reason;
+        return result.value;
+      });
       await this.prisma.$transaction(async (tx) => {
         await tx.jobPhoto.createMany({ data: records });
         await tx.jobDiary.create({
@@ -1084,7 +1092,7 @@ export class CoreJobsService {
       }
     });
     if (didClaim) {
-      await this.notifications.notifyJobClaimed({
+      void this.notifications.notifyJobClaimed({
         actorId: actor.id,
         actorName: actor.name,
         reference: job.reference,

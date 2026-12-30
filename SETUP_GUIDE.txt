@@ -1,0 +1,513 @@
+================================================================================
+                    IRS MANAGEMENT WEB APP - COMPLETE SETUP GUIDE
+================================================================================
+
+Follow the parts in order. Do not skip a step.
+
+CONTENTS
+  Part 0   What is in this project
+  Part 1   Install the required software
+  Part 2   Create the database (Supabase)
+  Part 3   Create file storage (AWS S3)
+  Part 4   Set up email (Brevo)
+  Part 5   Configure the backend (.env)
+  Part 6   Install, migrate and start the backend
+  Part 7   Configure and start the frontend
+  Part 8   First login and first data
+  Part 9   Production deployment
+  Part 10  Troubleshooting
+  Part 11  Security checklist
+
+
+================================================================================
+PART 0 - WHAT IS IN THIS PROJECT
+================================================================================
+
+The project has two separate applications:
+
+  irs-webapp-webapp-fixes/        <- FRONTEND (Next.js website), port 3000
+  irs-webapp-webapp-fixes/backend <- BACKEND  (NestJS API),      port 4000
+
+Services used:
+  - Supabase : PostgreSQL database
+  - AWS S3   : storage for photos, roof diagrams and attachments
+  - Brevo    : sends invitation and password setup emails
+
+Both applications must be running at the same time, in two terminal windows.
+
+
+================================================================================
+PART 1 - INSTALL THE REQUIRED SOFTWARE
+================================================================================
+
+1.1  Node.js version 22 (LTS) or newer
+     Download from https://nodejs.org and install with the default options.
+     npm is installed together with Node.js.
+
+1.2  A code editor, for example Visual Studio Code
+     https://code.visualstudio.com
+
+1.3  Check the installation. Open a terminal (Windows: PowerShell) and run:
+
+        node -v
+        npm -v
+
+     "node -v" must show v22 or higher.
+
+1.4  Extract the project ZIP file, then open the folder
+     "irs-webapp-webapp-fixes" in your code editor.
+
+
+================================================================================
+PART 2 - CREATE THE DATABASE (SUPABASE)
+================================================================================
+
+2.1  Go to https://supabase.com and create an account.
+
+2.2  Click "New project" and fill in:
+       Name              : irs-management (any name)
+       Database Password : use a strong password and SAVE IT.
+                           Tip: use only letters and numbers. Symbols such as
+                           @ # / : ? must be URL-encoded inside the connection
+                           string.
+       Region            : the region closest to your users
+
+2.3  Wait until the project is ready.
+
+2.4  Click the "Connect" button at the top of the project page and copy TWO
+     connection strings:
+
+     a) "Transaction pooler" (port 6543)  -> this is DATABASE_URL
+        Add ?pgbouncer=true at the end:
+
+        postgresql://postgres.PROJECTREF:PASSWORD@POOLER-HOST:6543/postgres?pgbouncer=true
+
+     b) "Session pooler" (port 5432)      -> this is DIRECT_URL
+
+        postgresql://postgres.PROJECTREF:PASSWORD@POOLER-HOST:5432/postgres
+
+     Replace PASSWORD with your database password (remove the [ ] brackets).
+
+NOTE: This app does not need the Supabase "anon" key or "service_role" key.
+      Only the two connection strings are required. Login tokens are handled by
+      the backend using JWT_ACCESS_SECRET (Part 5).
+
+
+================================================================================
+PART 3 - CREATE FILE STORAGE (AWS S3)
+================================================================================
+
+3.1  Create an AWS account at https://aws.amazon.com (a payment card is
+     required). Turn on MFA for the root account.
+
+--- Create the bucket ---
+
+3.2  In the AWS Console, search for "S3" and open it.
+3.3  Click "Create bucket".
+       Bucket name  : must be unique worldwide, e.g. yourcompany-irs-uploads
+       AWS Region   : e.g. ap-southeast-2 (Sydney). Write this region down.
+       Block Public Access : keep "Block ALL public access" turned ON.
+       Encryption   : keep the default (SSE-S3).
+3.4  Click "Create bucket".
+
+     The bucket stays private. The backend reads and writes the files itself,
+     so you do not need a public bucket policy or CORS settings.
+
+--- Create a permission policy ---
+
+3.5  Search for "IAM" and open it. Go to Policies -> Create policy.
+3.6  Select the "JSON" tab and paste the following. Change BUCKET-NAME to your
+     bucket name:
+
+     {
+       "Version": "2012-10-17",
+       "Statement": [
+         {
+           "Effect": "Allow",
+           "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+           "Resource": "arn:aws:s3:::BUCKET-NAME/*"
+         }
+       ]
+     }
+
+3.7  Name it "irs-s3-access" and create it.
+
+--- Create a user and the secret keys ---
+
+3.8  IAM -> Users -> Create user. Name: irs-backend.
+     Do NOT give this user AWS Console access.
+3.9  Choose "Attach policies directly", select "irs-s3-access", create the user.
+3.10 Open the user -> "Security credentials" tab -> "Access keys" ->
+     "Create access key". Choose "Application running outside AWS" (or "Other").
+3.11 Copy both values (or download the .csv file):
+       Access key ID      -> AWS_ACCESS_KEY_ID
+       Secret access key  -> AWS_SECRET_ACCESS_KEY
+
+     The secret key is shown ONLY ONCE. If you lose it, create a new one.
+
+
+================================================================================
+PART 4 - SET UP EMAIL (BREVO)
+================================================================================
+
+Email is used to invite clients and team members.
+
+4.1  Create an account at https://www.brevo.com
+4.2  Add and verify a sender email address (Senders, Domains & Dedicated IPs).
+     For good delivery, also authenticate your domain (DNS records).
+4.3  Open Settings -> "SMTP & API" -> "SMTP" tab.
+4.4  Note the "Login" shown there -> BREVO_SMTP_LOGIN
+4.5  Click "Generate a new SMTP key" and copy it -> BREVO_SMTP_KEY
+     Use an SMTP key (starts with xsmtpsib-), NOT an API key (xkeysib-).
+
+Settings to use:
+     BREVO_SMTP_HOST=smtp-relay.brevo.com
+     BREVO_SMTP_PORT=587
+
+IMPORTANT: the file .env.example contains "smtp.gmail.com" as the host. Change it
+to smtp-relay.brevo.com when you use Brevo.
+
+
+================================================================================
+PART 5 - CONFIGURE THE BACKEND (.env)
+================================================================================
+
+5.1  Open a terminal in the project folder and go into the backend:
+
+        cd backend
+
+5.2  Create the .env file from the example.
+
+        Windows (PowerShell or CMD) :  copy .env.example .env
+        macOS / Linux               :  cp .env.example .env
+
+5.3  Create a secret for login tokens. Run this and copy the output:
+
+        node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+5.4  Open backend/.env and fill in every value:
+
+PORT=4000
+NODE_ENV=development
+
+# Database (Part 2)
+DATABASE_URL="postgresql://postgres.PROJECTREF:PASSWORD@POOLER-HOST:6543/postgres?pgbouncer=true"
+DIRECT_URL="postgresql://postgres.PROJECTREF:PASSWORD@POOLER-HOST:5432/postgres"
+
+# Login token secret (step 5.3, at least 32 characters)
+JWT_ACCESS_SECRET="paste-the-generated-secret-here"
+
+# First admin account
+BOOTSTRAP_ADMIN_USERNAME="admin"
+BOOTSTRAP_ADMIN_PASSWORD="ChooseAStrongPassword123"
+BOOTSTRAP_ADMIN_NAME="IRS Administrator"
+
+# Website address (no slash at the end)
+FRONTEND_ORIGINS="http://localhost:3000"
+FRONTEND_URL="http://localhost:3000"
+
+# Email (Part 4)
+BREVO_SMTP_HOST=smtp-relay.brevo.com
+BREVO_SMTP_PORT=587
+BREVO_SMTP_LOGIN=your-smtp-login
+BREVO_SMTP_KEY=your-smtp-key
+BREVO_SENDER_EMAIL=your-verified-sender@yourdomain.com
+BREVO_SENDER_NAME="IRS Management"
+
+# File storage (Part 3)
+AWS_REGION=ap-southeast-2
+AWS_S3_BUCKET=yourcompany-irs-uploads
+AWS_ACCESS_KEY_ID=your-access-key-id
+AWS_SECRET_ACCESS_KEY=your-secret-access-key
+
+Notes:
+  - The admin password must be at least 12 characters.
+  - AWS_REGION must be the same region as your bucket.
+  - Never share the .env file or upload it to GitHub.
+
+
+================================================================================
+PART 6 - INSTALL, MIGRATE AND START THE BACKEND
+================================================================================
+
+All commands in this part run inside the "backend" folder.
+
+6.1  Install the packages:
+
+        npm install
+
+6.2  Generate the Prisma client:
+
+        npx prisma generate
+
+6.3  Create the database tables.
+
+     *** READ THIS FIRST - FOR A NEW, EMPTY DATABASE ONLY ***
+     One old migration (20261215232234_migrationdb) is in the wrong order and
+     fails on a new database. Mark it as already applied BEFORE deploying.
+     This skips it safely; a later migration creates what is needed.
+
+        npx prisma migrate resolve --applied 20261215232234_migrationdb
+
+     Then create all tables:
+
+        npx prisma migrate deploy
+
+     Expected result: "All migrations have been successfully applied."
+
+     Do NOT run "npx prisma migrate dev" or "npx prisma migrate reset" on a
+     database that has real data. These are development commands and reset can
+     DELETE ALL DATA.
+
+     If your database already has all the tables (an existing setup), skip the
+     "resolve" command and run only "npx prisma migrate deploy".
+
+6.4  Secure the database tables (very important).
+
+     Supabase can expose tables through its public Data API. This backend
+     connects directly to the database, so public API access is not needed.
+
+     In Supabase open "SQL Editor", paste this and click "Run":
+
+        DO $$
+        DECLARE t record;
+        BEGIN
+          FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+          LOOP
+            EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', t.tablename);
+          END LOOP;
+        END $$;
+
+     Run it again whenever a future update adds new tables.
+
+6.5  Create the first admin account:
+
+        npm run db:seed-admin
+
+     Expected: "Bootstrap admin ready: admin (ADMIN)."
+     Running it again does NOT change an existing admin's password.
+
+6.6  Start the backend:
+
+        npm run dev
+
+     Expected: "IRS API listening on http://localhost:4000/api/v1"
+
+6.7  Test it in your browser:
+        Health check : http://localhost:4000/api/v1/health
+        API docs     : http://localhost:4000/docs
+
+     Keep this terminal open.
+
+6.8  (Optional) Test email. Open another terminal in the backend folder:
+
+        npx tsx test-smtp.ts your-email@example.com
+
+
+================================================================================
+PART 7 - CONFIGURE AND START THE FRONTEND
+================================================================================
+
+7.1  Open a NEW terminal in the main project folder (NOT the backend folder).
+
+7.2  Create a file named ".env.local" in the main project folder with:
+
+        NEXT_PUBLIC_API_URL="http://localhost:4000/api/v1"
+
+     (If a ".env" file with this line already exists, .env.local takes priority.)
+
+7.3  Install the packages:
+
+        npm install        (or: npm i)
+
+7.4  Start in development mode:
+
+        npm run dev
+
+7.5  Open http://localhost:3000
+
+     Use "localhost", not "127.0.0.1", otherwise login cookies may not work.
+
+--- Build and run the optimized version ---
+
+7.6  Stop the dev server (Ctrl + C), then run:
+
+        npm run build
+        npm run start
+
+     The build needs an internet connection because it downloads Google Fonts.
+     After changing any NEXT_PUBLIC_ value, run "npm run build" again.
+
+
+================================================================================
+PART 8 - FIRST LOGIN AND FIRST DATA
+================================================================================
+
+8.1  Open http://localhost:3000 and log in with BOOTSTRAP_ADMIN_USERNAME and
+     BOOTSTRAP_ADMIN_PASSWORD.
+8.2  Add a Client.
+8.3  Add a Building for that client, then Roof Sections / HVAC Units.
+8.4  Invite client portal users and team members from the app. They receive an
+     email with a link to create their password.
+     Team invitations refer to the "IRS Team Mobile App", which is a separate
+     application and is not part of this package.
+
+--- Optional: create a Custodian test login ---
+
+This needs an existing client that has at least one Roofing (or Both) building
+with a roof section.
+
+8.5  Add to backend/.env:
+
+        BOOTSTRAP_CUSTODIAN_NAME="Test Custodian"
+        BOOTSTRAP_CUSTODIAN_USERNAME="custodian"
+        BOOTSTRAP_CUSTODIAN_PASSWORD="ChooseAStrongPassword123"
+        BOOTSTRAP_CUSTODIAN_CLIENT_NAME="Exact client name from the app"
+
+8.6  Inside the backend folder run:
+
+        npm run db:seed-custodian
+
+
+================================================================================
+PART 9 - PRODUCTION DEPLOYMENT
+================================================================================
+
+Typical setup: frontend on Vercel, backend on a Linux server (for example AWS
+EC2). Both must use HTTPS.
+
+--- Backend (Linux server) ---
+
+9.1  Install Node.js 22, copy the "backend" folder to the server (without
+     node_modules) and create backend/.env with production values:
+
+        NODE_ENV=production
+        FRONTEND_ORIGINS="https://your-frontend-domain.com"
+        FRONTEND_URL="https://your-frontend-domain.com"
+
+9.2  Inside the backend folder:
+
+        npm install
+        npx prisma generate
+        npx prisma migrate deploy      (new database: see step 6.3 first)
+        npm run build
+        npm run start
+
+9.3  Keep it running with PM2:
+
+        npm install -g pm2
+        pm2 start dist/main.js --name irs-backend
+        pm2 save
+        pm2 startup       (then run the command that PM2 prints)
+
+9.4  Put Nginx in front of port 4000 with an SSL certificate. WebSocket support
+     is needed for live notifications:
+
+        location / {
+            proxy_pass http://127.0.0.1:4000;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            client_max_body_size 130m;
+        }
+
+--- Frontend (Vercel) ---
+
+9.5  IMPORTANT: open vercel.json in the main folder. It points to an old server
+     address. Replace it with YOUR backend domain:
+
+        "destination": "https://api.your-domain.com/api/v1/:path*"
+
+9.6  Import the project into Vercel and add these Environment Variables:
+
+        NEXT_PUBLIC_API_URL=/api/v1
+        NEXT_PUBLIC_API_URL_SOCKET=https://api.your-domain.com
+
+9.7  Deploy. Then confirm that FRONTEND_ORIGINS and FRONTEND_URL on the backend
+     match the final Vercel address, and restart the backend (pm2 restart
+     irs-backend).
+
+Note: the login rate limiter is kept in memory. Run only ONE backend instance,
+or move the limiter to a shared store (such as Redis) before running several.
+
+
+================================================================================
+PART 10 - TROUBLESHOOTING
+================================================================================
+
+"Set JWT_ACCESS_SECRET in backend/.env (minimum 32 characters)"
+   -> Add the secret from step 5.3.
+
+"Can't reach database server" / P1001
+   -> Check the host, port and password in DATABASE_URL and DIRECT_URL. Use the
+      pooler addresses. Check that the Supabase project is not paused.
+
+"Authentication failed" / P1000
+   -> Wrong database password, or special characters are not URL-encoded.
+
+"prepared statement already exists"
+   -> Add ?pgbouncer=true to the end of DATABASE_URL.
+
+P3018 'index "Session_expiresAt_idx" does not exist'
+   -> The "resolve" command in step 6.3 was skipped. On the new database run:
+        npx prisma migrate resolve --rolled-back 20261215232234_migrationdb
+        npx prisma migrate resolve --applied 20261215232234_migrationdb
+        npx prisma migrate deploy
+
+"Origin is not allowed by IRS API CORS policy"
+   -> FRONTEND_ORIGINS must exactly match the website address. Restart backend.
+
+Network error on the login page
+   -> Is the backend running? Is NEXT_PUBLIC_API_URL correct? Restart the
+      frontend after changing it.
+
+File upload fails / "S3 storage is not configured" / AccessDenied
+   -> Check AWS_S3_BUCKET, AWS_REGION, both keys and the IAM policy.
+
+Emails are not sent
+   -> Check the SMTP login and SMTP key, verify the sender, and run step 6.8.
+
+"Port 3000 / 4000 is already in use"
+   -> Close the other program or terminal that is using the port.
+
+Backend code changes not visible after "npm run start"
+   -> Run "npm run build" again.
+
+
+================================================================================
+PART 11 - SECURITY CHECKLIST
+================================================================================
+
+[ ] Use your own Supabase, AWS and Brevo accounts and keys.
+[ ] Use a new JWT_ACCESS_SECRET and strong passwords.
+[ ] Step 6.4 (Row Level Security) has been run.
+[ ] The S3 bucket has "Block all public access" ON.
+[ ] .env files are never committed to Git or shared by email or chat.
+[ ] NODE_ENV=production and HTTPS are used on the live server.
+
+
+================================================================================
+QUICK START (after all accounts and .env files are ready)
+================================================================================
+
+NEW DATABASE, first time only (inside backend):
+   npm install
+   npx prisma generate
+   npx prisma migrate resolve --applied 20261215232234_migrationdb
+   npx prisma migrate deploy
+   (run the SQL from step 6.4 in Supabase)
+   npm run db:seed-admin
+
+EVERY DAY:
+   Terminal 1:  cd backend     then  npm run dev
+   Terminal 2:  (main folder)  then  npm run dev
+   Browser:     http://localhost:3000
+
+================================================================================
+                                   END OF GUIDE
+================================================================================

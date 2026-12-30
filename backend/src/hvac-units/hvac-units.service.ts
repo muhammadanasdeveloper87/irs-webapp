@@ -195,7 +195,7 @@ export class HvacUnitsService {
     if (limit > 100) throw new BadRequestException('limit cannot exceed 100.');
 
     const where = this.buildListWhere(user, query);
-    const [total, units] = await this.prisma.$transaction([
+    const [total, units] = await Promise.all([
       this.prisma.hvacUnit.count({ where }),
       this.prisma.hvacUnit.findMany({
         where,

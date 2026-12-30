@@ -126,17 +126,7 @@ export class SmtpMailerService {
     setupUrl: string;
     expiresAt: Date;
   }): Promise<void> {
-    if (!this.isConfigured()) {
-      const missing = [
-        ['BREVO_SMTP_LOGIN', this.login],
-        ['BREVO_SMTP_KEY', this.key],
-        ['BREVO_SENDER_EMAIL', this.senderEmail],
-      ].filter(([, value]) => !value).map(([name]) => name);
-      throw new Error(`SMTP is not configured. Missing in backend/.env: ${missing.join(', ')}`);
-    }
-    if (![465, 587, 2525].includes(this.port)) {
-      throw new Error('BREVO_SMTP_PORT must be 465, 587, or 2525.');
-    }
+    this.assertConfigured();
 
     const recipient = cleanHeader(input.recipientName || input.to);
     const organization = cleanHeader(input.organizationName);
@@ -155,11 +145,60 @@ export class SmtpMailerService {
     ].join('\n');
     const htmlBody = `<!doctype html><html><body style="margin:0;background:#f4f7fb;padding:32px;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5eaf1;border-radius:18px;padding:32px"><p style="font-size:12px;font-weight:700;letter-spacing:1px;color:#0284c7">IRS MANAGEMENT</p><h1 style="font-size:24px;margin:18px 0 12px">Set up your client portal</h1><p>Hello ${escapeHtml(recipient)},</p><p>Your client portal for <strong>${escapeHtml(organization)}</strong> is ready. Use the button below to securely create your password.</p><p style="margin:28px 0"><a href="${escapeHtml(input.setupUrl)}" style="display:inline-block;background:#0284c7;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:700">Create password</a></p><p style="font-size:13px;color:#64748b">This link expires on ${escapeHtml(expiryText)}. If you were not expecting this email, you can ignore it.</p><p style="margin-top:28px;font-size:13px;color:#64748b">IRS Management</p></div></body></html>`;
 
+    await this.send(input.to, 'Set up your IRS Client Portal password', textBody, htmlBody);
+  }
+
+  async sendTeamInvitationEmail(input: {
+    to: string;
+    recipientName: string;
+    roleLabel: string;
+    setupUrl: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    this.assertConfigured();
+
+    const recipient = cleanHeader(input.recipientName || input.to);
+    const role = cleanHeader(input.roleLabel);
+    const expiryText = input.expiresAt.toLocaleString('en-US', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+    }) + ' UTC';
+    const textBody = [
+      `Hello ${recipient},`,
+      '',
+      `You have been invited to join IRS Management as a ${role}. Use the secure link below to create your password:`,
+      input.setupUrl,
+      '',
+      'After creating your password, sign in with this email address in the IRS Team Mobile App.',
+      '',
+      `This link expires on ${expiryText}. If you were not expecting this email, you can ignore it.`,
+      '',
+      'IRS Management',
+    ].join('\n');
+    const htmlBody = `<!doctype html><html><body style="margin:0;background:#f4f7fb;padding:32px;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5eaf1;border-radius:18px;padding:32px"><p style="font-size:12px;font-weight:700;letter-spacing:1px;color:#0284c7">IRS MANAGEMENT</p><h1 style="font-size:24px;margin:18px 0 12px">You're invited to the team</h1><p>Hello ${escapeHtml(recipient)},</p><p>You have been invited to join IRS Management as a <strong>${escapeHtml(role)}</strong>. Use the button below to securely create your password.</p><p style="margin:28px 0"><a href="${escapeHtml(input.setupUrl)}" style="display:inline-block;background:#0284c7;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:700">Create password</a></p><p>After creating your password, sign in with this email address in the <strong>IRS Team Mobile App</strong>.</p><p style="font-size:13px;color:#64748b">This link expires on ${escapeHtml(expiryText)}. If you were not expecting this email, you can ignore it.</p><p style="margin-top:28px;font-size:13px;color:#64748b">IRS Management</p></div></body></html>`;
+
+    await this.send(input.to, 'You are invited to join IRS Management', textBody, htmlBody);
+  }
+
+  private assertConfigured(): void {
+    if (!this.isConfigured()) {
+      const missing = [
+        ['BREVO_SMTP_LOGIN', this.login],
+        ['BREVO_SMTP_KEY', this.key],
+        ['BREVO_SENDER_EMAIL', this.senderEmail],
+      ].filter(([, value]) => !value).map(([name]) => name);
+      throw new Error(`SMTP is not configured. Missing in backend/.env: ${missing.join(', ')}`);
+    }
+    if (![465, 587, 2525].includes(this.port)) {
+      throw new Error('BREVO_SMTP_PORT must be 465, 587, or 2525.');
+    }
+  }
+
+  private async send(to: string, subject: string, textBody: string, htmlBody: string): Promise<void> {
     const boundary = `irs-${randomUUID()}`;
     const message = [
       `From: ${encodeHeader(this.senderName)} <${cleanHeader(this.senderEmail)}>`,
-      `To: <${cleanHeader(input.to)}>`,
-      `Subject: ${encodeHeader('Set up your IRS Client Portal password')}`,
+      `To: <${cleanHeader(to)}>`,
+      `Subject: ${encodeHeader(subject)}`,
       `Date: ${new Date().toUTCString()}`,
       `Message-ID: <${randomUUID()}@${this.host}>`,
       'MIME-Version: 1.0',
@@ -182,10 +221,10 @@ export class SmtpMailerService {
       host: this.host,
       port: this.port,
       sender: this.senderEmail,
-      recipient: input.to,
+      recipient: to,
     });
 
-    const smtpResponse = await this.deliver(input.to, message);
+    const smtpResponse = await this.deliver(to, message);
 
     console.log('[BREVO SMTP] Final server response:', smtpResponse);
   }

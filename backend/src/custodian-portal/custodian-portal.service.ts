@@ -404,7 +404,7 @@ export class CustodianPortalService {
       }
       throw error;
     }
-    await this.notifications.notifyLeakReported({
+    void this.notifications.notifyLeakReported({
       actorId: actor.id,
       actorName: actor.name,
       reference: job.reference,
@@ -586,7 +586,7 @@ export class CustodianPortalService {
     // Use explicit count queries rather than groupBy so this remains compatible
     // with Prisma Client versions that require orderBy for grouped pagination.
     const [total, summaryTotal, rows, reported, inProgress, awaitingApproval, completed] =
-      await this.prisma.$transaction([
+      await Promise.all([
         this.prisma.job.count({ where }),
         this.prisma.job.count({ where: summaryWhere }),
         this.prisma.job.findMany({

@@ -4,10 +4,12 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma.service';
+import { SmtpMailerService } from '../email/smtp-mailer.service';
 import { createRefreshToken, hashPassword, hashRefreshToken } from '../auth/auth.crypto';
 
 type TeamRole = 'Admin' | 'Manager' | 'Technician';
@@ -41,7 +43,10 @@ const teamUserSelect = {
 
 @Injectable()
 export class TeamService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(SmtpMailerService) private readonly mailer: SmtpMailerService,
+  ) {}
 
   private optionalText(value: unknown, field: string, maxLength: number): string | null | undefined {
     if (value === undefined) return undefined;
@@ -188,24 +193,19 @@ export class TeamService {
     });
     if (existingUser) throw new ConflictException('A team account already exists for this email address.');
 
-    const pending = await this.prisma.teamInvitation.findFirst({
-      where: { email, acceptedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true },
-    });
-    if (pending) throw new ConflictException('An active invitation already exists for this email address.');
-
     const token = createRefreshToken();
     const tokenHash = hashRefreshToken(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const expired = await this.prisma.teamInvitation.findFirst({
+    // Re-inviting the same email replaces the earlier link, so a lost or failed email can be sent again.
+    const previous = await this.prisma.teamInvitation.findFirst({
       where: { email, acceptedAt: null },
       orderBy: { createdAt: 'desc' },
       select: { id: true },
     });
 
-    if (expired) {
+    if (previous) {
       await this.prisma.teamInvitation.update({
-        where: { id: expired.id },
+        where: { id: previous.id },
         data: { name, role, tokenHash, expiresAt, createdById: creator.id, createdAt: new Date() },
       });
     } else {
@@ -215,13 +215,22 @@ export class TeamService {
     }
 
     const frontendUrl = (process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    return {
-      success: true,
-      email,
-      expiresAt,
-      inviteUrl: `${frontendUrl}/accept-invite?token=${encodeURIComponent(token)}`,
-      delivery: 'manual-link',
-    };
+    // The link is only ever sent to the invited email address, never returned to the admin UI.
+    try {
+      await this.mailer.sendTeamInvitationEmail({
+        to: email,
+        recipientName: name,
+        roleLabel: this.roleLabel(role),
+        setupUrl: `${frontendUrl}/accept-invite?token=${encodeURIComponent(token)}`,
+        expiresAt,
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error('[TEAM INVITATION EMAIL ERROR]', errorMessage);
+      throw new ServiceUnavailableException(`Invitation email could not be sent: ${errorMessage}`);
+    }
+
+    return { success: true, email, expiresAt, message: `Invitation email sent to ${email}.` };
   }
 
   async validateInvitation(tokenInput: string) {

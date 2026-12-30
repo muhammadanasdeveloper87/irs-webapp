@@ -9,8 +9,7 @@ export interface TeamInvitationResponse {
   success: boolean;
   email: string;
   expiresAt: string;
-  inviteUrl: string;
-  delivery: 'manual-link';
+  message: string;
 }
 
 export interface TeamInvitationInfo {

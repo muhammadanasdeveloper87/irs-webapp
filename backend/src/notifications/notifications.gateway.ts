@@ -1,4 +1,4 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -6,18 +6,11 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { ACCESS_COOKIE } from '../auth/auth.constants';
+import { ACCESS_COOKIE, ACCESS_TOKEN_TTL_SECONDS } from '../auth/auth.constants';
 import { readCookie } from '../auth/cookie.util';
 import { AuthService } from '../auth/auth.service';
 import { AuthenticatedUser } from '../common/types/authenticated-user';
-
-function isAllowedOrigin(origin: string | undefined): boolean {
-  const allowedOrigins = (process.env.FRONTEND_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-  return !origin || allowedOrigins.includes(origin);
-}
+import { isAllowedOrigin } from '../common/allowed-origins';
 
 // The access cookie is scoped to /api/v1. Keeping the Socket.IO transport under
 // that path lets the browser send the existing HttpOnly cookie without exposing
@@ -39,6 +32,8 @@ function isAllowedOrigin(origin: string | undefined): boolean {
   transports: ['websocket', 'polling'],
 })
 export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  private readonly logger = new Logger(NotificationsGateway.name);
+
   @WebSocketServer()
   private server!: Server;
 
@@ -46,19 +41,26 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
 
   async handleConnection(client: Socket): Promise<void> {
     try {
-      const token = readCookie({ headers: { cookie: client.handshake.headers.cookie } }, ACCESS_COOKIE);
-      if (!token) throw new Error('Missing access cookie.');
-      const user: AuthenticatedUser = await this.auth.authenticateAccessToken(token);
+      // Preferred: a ticket (works when the socket goes straight to the API host).
+      // Fallback: the HttpOnly cookie (same-origin / local development).
+      const ticket: unknown = client.handshake.auth?.ticket;
+      let user: AuthenticatedUser;
+      if (typeof ticket === 'string' && ticket) {
+        user = await this.auth.authenticateSocketTicket(ticket);
+      } else {
+        const token = readCookie({ headers: { cookie: client.handshake.headers.cookie } }, ACCESS_COOKIE);
+        if (!token) throw new Error('No socket ticket or access cookie.');
+        user = await this.auth.authenticateAccessToken(token);
+      }
       client.data.user = user;
       await client.join(`user:${user.id}`);
 
-      // The access cookie is short-lived. Disconnect at its signed JWT expiry;
-      // the browser will refresh via /auth/me before reconnecting.
-      const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as { exp?: number };
-      const expiresAt = typeof payload.exp === 'number' ? payload.exp * 1000 : Date.now();
-      client.data.authExpiryTimer = setTimeout(() => client.disconnect(true), Math.max(1, expiresAt - Date.now()));
+      // Make the browser re-authenticate periodically, so that revoked sessions
+      // and disabled accounts stop receiving events.
+      client.data.authExpiryTimer = setTimeout(() => client.disconnect(true), ACCESS_TOKEN_TTL_SECONDS * 1000);
       client.data.authExpiryTimer.unref?.();
-    } catch {
+    } catch (error) {
+      this.logger.warn(`Socket rejected: ${error instanceof Error ? error.message : String(error)}`);
       // Do not disclose whether a user, token or session exists.
       client.disconnect(true);
     }

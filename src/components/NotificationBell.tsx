@@ -1,22 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
 import { FiBell, FiCheck, FiCheckCircle } from "react-icons/fi";
-import { io } from "socket.io-client";
-import { apiClient, getApiBaseUrl } from "@/services/auth.service";
+import {
+  EMPTY_STATE,
+  getNotificationState,
+  markAllNotificationsRead,
+  markNotificationRead,
+  startNotifications,
+  subscribeNotificationState,
+  type NotificationRecord,
+} from "@/services/notification-store";
 import type { AuthUser } from "@/utils/authSession";
-
-interface NotificationRecord {
-  id: string;
-  type: "LEAK_REPORTED" | "JOB_COMPLETED" | "JOB_CLAIMED" | string;
-  title: string;
-  message: string;
-  link: string | null;
-  readAt: string | null;
-  createdAt: string;
-}
 
 function formatNotificationDate(value: string): string {
   const date = new Date(value);
@@ -28,87 +25,26 @@ export default function NotificationBell({ dark = false }: { dark?: boolean }) {
   const router = useRouter();
   const user = useSelector((state: { auth: { user: AuthUser | null } }) => state.auth.user);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const seenIds = useRef<Set<string>>(new Set());
-
-  const loadNotifications = useCallback(async () => {
-    if (!user?.id) return;
-    setLoading(true);
-    try {
-      const response = await apiClient.get<{ data: NotificationRecord[]; unreadCount: number }>("/notifications?limit=10");
-      const rows = response.data.data ?? [];
-      seenIds.current = new Set(rows.map((item) => item.id));
-      setNotifications(rows);
-      setUnreadCount(response.data.unreadCount ?? 0);
-    } catch {
-      // Live updates remain connected; a temporary history request failure is non-fatal.
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.id]);
+  const { items: notifications, unreadCount, loading } = useSyncExternalStore(
+    subscribeNotificationState,
+    getNotificationState,
+    () => EMPTY_STATE,
+  );
 
   useEffect(() => {
-    if (!user?.id) {
-      setNotifications([]);
-      setUnreadCount(0);
-      seenIds.current.clear();
-      return;
-    }
-
-    void loadNotifications();
-    const apiUrl = new URL(getApiBaseUrl(), window.location.origin);
-    const socket = io(`${apiUrl.protocol}//${apiUrl.host}/notifications`, {
-      path: `${apiUrl.pathname.replace(/\/$/, "")}/socket.io`,
-      withCredentials: true,
-      transports: ["websocket", "polling"],
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-    });
-
-    socket.on("connect", () => { void loadNotifications(); });
-    socket.on("disconnect", (reason) => {
-      if (reason === "io server disconnect") {
-        void apiClient.get("/auth/me").then(() => socket.connect()).catch(() => {
-          // A revoked or expired refresh session must not reconnect.
-        });
-      }
-    });
-    socket.on("notification:new", (notification: NotificationRecord) => {
-      if (!notification?.id || seenIds.current.has(notification.id)) return;
-      seenIds.current.add(notification.id);
-      setNotifications((current) => [notification, ...current].slice(0, 10));
-      if (!notification.readAt) setUnreadCount((count) => count + 1);
-    });
-
-    return () => { socket.removeAllListeners(); socket.disconnect(); };
-  }, [user?.id, loadNotifications]);
+    if (user?.id) startNotifications(user.id);
+  }, [user?.id]);
 
   const markRead = async (notification: NotificationRecord) => {
-    if (!notification.readAt) {
-      try {
-        await apiClient.patch(`/notifications/${encodeURIComponent(notification.id)}/read`);
-        const readAt = new Date().toISOString();
-        setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt } : item));
-        setUnreadCount((count) => Math.max(0, count - 1));
-      } catch {
-        // Navigation can still proceed even if the read receipt is temporarily unavailable.
-      }
-    }
+    // Navigation proceeds even if the read receipt cannot be saved right now.
+    await markNotificationRead(notification.id).catch(() => undefined);
     setOpen(false);
     if (notification.link) router.push(notification.link);
   };
 
   const markAllRead = async () => {
-    try {
-      await apiClient.patch("/notifications/read-all");
-      const readAt = new Date().toISOString();
-      setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || readAt })));
-      setUnreadCount(0);
-    } catch {
-      // Keep the current unread state if the server cannot save the read receipt.
-    }
+    // On failure the unread state is simply kept.
+    await markAllNotificationsRead().catch(() => undefined);
   };
 
   return (
@@ -118,7 +54,7 @@ export default function NotificationBell({ dark = false }: { dark?: boolean }) {
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => { setOpen((value) => !value); if (!open) void loadNotifications(); }}
+        onClick={() => setOpen((value) => !value)}
         className={`relative grid size-10 place-items-center rounded-full border transition-colors ${dark ? "border-slate-700 bg-slate-800 text-white hover:bg-slate-700" : "border-[#e8edf0] bg-white text-[#263746] hover:bg-[#f4f7f6]"}`}
       >
         <FiBell className="size-[18px]" aria-hidden />

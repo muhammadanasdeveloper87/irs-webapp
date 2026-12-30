@@ -208,7 +208,7 @@ export class RoofSectionsService {
     if (limit > 100) throw new BadRequestException('limit cannot exceed 100.');
 
     const where = this.buildListWhere(user, query);
-    const [total, sections] = await this.prisma.$transaction([
+    const [total, sections] = await Promise.all([
       this.prisma.roofSection.count({ where }),
       this.prisma.roofSection.findMany({
         where,

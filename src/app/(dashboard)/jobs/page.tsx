@@ -10,13 +10,8 @@ import SelectFields from '@/components/SelectFields';
 import ModalButton from '@/components/modalButton/modalButton';
 import ActionButton from '@/components/actionButton';
 import DynamicTable from '@/components/DynamicTable/DynamicTable';
-import JobsForm, { JobBuildingOption, JobClientOption, JobHvacUnitOption, JobRoofSectionOption, JobTechnicianOption } from '@/components/form-components/JobsForm';
+import JobsForm from '@/components/form-components/JobsForm';
 import { useJobs, jobTypes, jobStatuses } from '@/context/JobsContext';
-import { buildingsApi } from '@/services/buildings.service';
-import { clientsApi } from '@/services/clients.service';
-import { roofSectionsApi } from '@/services/roof-sections.service';
-import { hvacUnitsApi } from '@/services/hvac-units.service';
-import { teamApi } from '@/services/team.service';
 import { jobsApi, JobCreateValues, JobRecord, getApiErrorMessage } from '@/services/jobs.service';
 import { HiPlus } from 'react-icons/hi2';
 import { TbClipboardText } from 'react-icons/tb';
@@ -30,11 +25,6 @@ export default function JobsPage() {
   const { showNotification } = useJobs();
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [archivedJobs, setArchivedJobs] = useState<JobRecord[]>([]);
-  const [buildingOptions, setBuildingOptions] = useState<JobBuildingOption[]>([]);
-  const [clientOptions, setClientOptions] = useState<JobClientOption[]>([]);
-  const [roofSectionOptions, setRoofSectionOptions] = useState<JobRoofSectionOption[]>([]);
-  const [hvacUnitOptions, setHvacUnitOptions] = useState<JobHvacUnitOption[]>([]);
-  const [teamMemberOptions, setTeamMemberOptions] = useState<JobTechnicianOption[]>([]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
@@ -58,55 +48,17 @@ export default function JobsPage() {
     setLoading(true);
     setRequestError('');
     try {
-      const active = await jobsApi.listAll(false);
-      setJobs(active);
-      // The Admin Portal owns the archive view. A non-admin session gets a 403,
-      // so the view remains opt-in and does not block active jobs from loading.
-      try { setArchivedJobs(await jobsApi.listAll(true)); }
-      catch { setArchivedJobs([]); }
+      if (isArchivedView) setArchivedJobs(await jobsApi.listAll(true));
+      else setJobs(await jobsApi.listAll(false));
     } catch (error) {
       setRequestError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isArchivedView]);
 
-  const loadFormOptions = useCallback(async () => {
-    try {
-      if (parseSessionUser(window.sessionStorage.getItem(AUTH_SESSION_KEY))?.role !== 'Admin') return;
-      const [buildings, clients, sections, units, members] = await Promise.all([
-        buildingsApi.list({ status: 'active', page: 1, limit: 100 }),
-        clientsApi.list({ status: 'active', page: 1, limit: 100 }),
-        roofSectionsApi.list({ status: 'active', page: 1, limit: 100 }),
-        hvacUnitsApi.list({ status: 'active', page: 1, limit: 100 }),
-        teamApi.list('active').catch(() => ({ data: [] })),
-      ]);
-      setBuildingOptions(buildings.data.map((building) => ({
-        label: building.address ? `${building.name} — ${building.address}` : building.name,
-        value: building.id,
-        clientId: building.clientId,
-        buildingType: building.type,
-      })));
-      setClientOptions(clients.data.map((client) => ({ label: client.name, value: client.id })));
-      setRoofSectionOptions(sections.data.map((section) => ({
-        label: `${section.label} · ${section.building.name}`,
-        value: section.id,
-        buildingId: section.building.id,
-      })));
-      setHvacUnitOptions(units.data.map((unit) => ({
-        label: `${unit.name} · ${unit.building.name}`,
-        value: unit.id,
-        buildingId: unit.buildingId,
-      })));
-      setTeamMemberOptions(members.data
-        .filter((member) => member.role === 'Technician' && member.activeStatus === 'Active')
-        .map((member) => ({ label: member.name, value: member.id })));
-    } catch (error) {
-      setRequestError(getApiErrorMessage(error));
-    }
-  }, []);
-
-  useEffect(() => { void loadJobs(); void loadFormOptions(); }, [loadJobs, loadFormOptions]);
+  // The archive is fetched only when the Admin switches to it.
+  useEffect(() => { void loadJobs(); }, [loadJobs]);
   useEffect(() => { setPage(0); }, [query, filterValues.status, filterValues.assignee, filterValues.client, filterValues.assignment, isArchivedView]);
 
   const sourceJobs = isArchivedView ? archivedJobs : jobs;
@@ -188,7 +140,7 @@ export default function JobsPage() {
             <SelectFields label="Assignment" fieldName="assignment" control={filters.control} variant="filter" placeholder="All Team / assigned" options={[{ label: 'All Team', value: 'all-team' }, { label: 'Assigned workers', value: 'assigned' }]} />
           </FilterBar>
         </Card>
-        {requestError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{requestError}<button type="button" onClick={() => { void loadJobs(); void loadFormOptions(); }} className="ml-3 font-semibold underline">Retry</button></div>}
+        {requestError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{requestError}<button type="button" onClick={() => void loadJobs()} className="ml-3 font-semibold underline">Retry</button></div>}
         <DynamicTable
           tableHeader={['REFERENCE', 'TYPE', 'LOCATION', 'ASSIGNED', 'STATUS', 'UPDATED']}
           verifyParam={['reference', 'type', 'location', 'assignedDisplay', 'status', 'updated']}
@@ -225,11 +177,6 @@ export default function JobsPage() {
           {!isArchivedView && isAdmin && (
             <ModalButton open={createOpen} setOpen={setCreateOpen} title="Quick Create Job" trigger={<ActionButton icon={<TbClipboardText className="size-6" />} label="Quick create" className="shadow-md" />}>
               <JobsForm
-                buildingOptions={buildingOptions}
-                clientOptions={clientOptions}
-                roofSectionOptions={roofSectionOptions}
-                hvacUnitOptions={hvacUnitOptions}
-                teamMemberOptions={teamMemberOptions}
                 onSubmit={handleCreateJob}
                 setCreateOpen={setCreateOpen}
                 isSubmitting={creating}

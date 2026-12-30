@@ -34,7 +34,7 @@ export class TeamController {
 
   @Post('invitations')
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Create a secure team invitation link (Admin only)' })
+  @ApiOperation({ summary: 'Email a team invitation with a set-password link (Admin only)' })
   invite(@Body() body: Record<string, unknown>, @CurrentUser() user: AuthenticatedUser) {
     return this.teamService.createInvitation(body, user);
   }

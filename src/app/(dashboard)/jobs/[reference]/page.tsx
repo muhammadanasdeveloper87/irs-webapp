@@ -71,6 +71,7 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
   const [attachmentError, setAttachmentError] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [teamLoading, setTeamLoading] = useState(false);
   const [role, setRole] = useState<UserRole | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -145,10 +146,17 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
 
   useEffect(() => {
     void loadJob();
+  }, [loadJob]);
+
+  // The team list is only needed by the assign dialog, so fetch it on open.
+  useEffect(() => {
+    if (!assignOpen) return;
+    setTeamLoading(true);
     teamApi.list('active').then((response) => {
       setTeamMembers(response.data.filter((member) => member.role === 'Technician' && member.activeStatus === 'Active'));
-    }).catch(() => setTeamMembers([]));
-  }, [loadJob]);
+    }).catch(() => setTeamMembers([]))
+      .finally(() => setTeamLoading(false));
+  }, [assignOpen]);
 
   useEffect(() => {
     if (job?.type !== 'Custom Assignment') return;
@@ -722,7 +730,7 @@ function JobDetailContent({ params }: { params: Promise<{ reference: string }> }
                   <span className="flex items-center gap-3"><input type="checkbox" checked={selectedAssigneeIds.includes(member.id)} disabled={saving} onChange={(event) => toggleAssignee(member.id, event.target.checked)} /><Avatar name={member.name} /><span className="text-sm font-bold text-slate-900">{member.name}</span></span>
                 </label>
               ))}
-              {teamMembers.length === 0 && <p className="py-4 text-center text-sm text-slate-400">No active Technicians available.</p>}
+              {teamMembers.length === 0 && <p className="py-4 text-center text-sm text-slate-400">{teamLoading ? 'Loading Technicians…' : 'No active Technicians available.'}</p>}
             </div>
             <ButtonContainer>
               <ActionButton label="Close" variant="secondary" onClick={() => setAssignOpen(false)} disabled={saving} />
